@@ -7,7 +7,8 @@
       "namespace": "android_app",
       "package_name": "com.duskhollow.game",
       "sha256_cert_fingerprints": [
-        "99:A3:B5:BD:BA:F8:CA:FD:1B:3C:3D:DA:75:41:8E:C5:86:A9:E6:5E:D4:60:BE:7B:7A:39:6D:77:5F:60:6F:3D"
+        "99:A3:B5:BD:BA:F8:CA:FD:1B:3C:3D:DA:75:41:8E:C5:86:A9:E6:5E:D4:60:BE:7B:7A:39:6D:77:5F:60:6F:3D",
+        "56:62:DC:62:9B:45:E3:C9:06:B9:25:3D:1F:F8:08:18:56:6D:BD:F1:D6:FC:6F:94:18:9A:28:FB:62:B6:41:72"
       ]
     }
   }
