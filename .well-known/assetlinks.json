@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.duskhollow.game",
+      "sha256_cert_fingerprints": [
+        "99:A3:B5:BD:BA:F8:CA:FD:1B:3C:3D:DA:75:41:8E:C5:86:A9:E6:5E:D4:60:BE:7B:7A:39:6D:77:5F:60:6F:3D"
+      ]
+    }
+  }
+]
