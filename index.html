@@ -2177,48 +2177,6 @@ function updateSnow(dt, t) {
   SNOW.geo.attributes.position.needsUpdate = true;
 }
 
-// ---------- the mirror: a working reflection beside the jukebox ----------
-// A second camera sits where the player's reflection would be, behind the glass. Its picture is
-// projected back onto the glass from the player's point of view, so left and right come out right.
-const MIRROR = (() => {
-  const MX = -8.8, MZ = 3.0, MY = DECK_Y + 1.25, MW = 1.5, MH = 2.3;
-  const pink = '#ff5fb7', frame = [];
-  frame.push(part(new THREE.BoxGeometry(0.14, 0.14, MW + 0.3), pink, [MX - 0.03, MY + MH / 2 + 0.07, MZ]));
-  frame.push(part(new THREE.BoxGeometry(0.14, 0.14, MW + 0.3), pink, [MX - 0.03, MY - MH / 2 - 0.07, MZ]));
-  for (const s of [-1, 1]) frame.push(part(new THREE.BoxGeometry(0.14, MH, 0.14), pink, [MX - 0.03, MY, MZ + s * (MW / 2 + 0.07)]));
-  frame.push(part(new THREE.BoxGeometry(0.4, 0.06, 0.5), '#2a0a1e', [MX + 0.1, DECK_Y + 0.03, MZ])); // stand
-  ZONES.hub.add(meshOf(frame));
-  addBox(MX - 0.12, MX + 0.1, DECK_Y, MY + MH / 2 + 0.1, MZ - MW / 2 - 0.1, MZ + MW / 2 + 0.1, 'mirror');
-  place(sign('MIRROR', 1.0, 0.3, '#ff5fb7', '#2a0a1e', 'hub').mesh, MX + 0.1, MY + MH / 2 + 0.38, MZ, Math.PI / 2);
-
-  const rt = new THREE.WebGLRenderTarget(288, 416, { depthBuffer: true });
-  const cam = new THREE.PerspectiveCamera(60, MW / MH, 0.05, 200);
-  const mat = new THREE.ShaderMaterial({
-    uniforms: { tex: { value: rt.texture }, textureMatrix: { value: new THREE.Matrix4() } },
-    vertexShader: 'uniform mat4 textureMatrix; varying vec4 vUv;\nvoid main() { vUv = textureMatrix * modelMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'uniform sampler2D tex; varying vec4 vUv;\nvoid main() { vec4 c = texture2DProj(tex, vUv); gl_FragColor = vec4(c.rgb * 0.96, 1.0); \n#include <colorspace_fragment>\n}',
-  });
-  const glass = new THREE.Mesh(new THREE.PlaneGeometry(MW, MH), mat);
-  glass.position.set(MX + 0.01, MY, MZ); glass.rotation.y = Math.PI / 2;
-  ZONES.hub.add(glass);
-  return { cam, rt, mat, glass, MX, MZ, MY, MW, MH };
-})();
-const _mirP = new THREE.Vector3(), _mirD = new THREE.Vector3(), _mirT = new THREE.Vector3();
-const MIRROR_BIAS = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
-function updateMirror() {
-  const M = MIRROR, near = me.zone === 'hub' && Math.hypot(rig.position.x - M.MX, rig.position.z - M.MZ) < 16;
-  M.glass.visible = me.zone === 'hub';
-  if (!near) return;
-  camera.getWorldPosition(_mirP); camera.getWorldDirection(_mirD);
-  _mirP.x = 2 * M.MX - _mirP.x; _mirD.x = -_mirD.x; // mirror across the glass plane
-  M.cam.position.copy(_mirP); M.cam.lookAt(_mirT.copy(_mirP).add(_mirD));
-  M.cam.fov = 60; M.cam.aspect = M.MW / M.MH; M.cam.updateProjectionMatrix(); M.cam.updateMatrixWorld(true);
-  M.mat.uniforms.textureMatrix.value.multiplyMatrices(MIRROR_BIAS, M.cam.projectionMatrix).multiply(M.cam.matrixWorldInverse);
-  M.glass.visible = false;
-  renderer.setRenderTarget(M.rt); renderer.render(scene, M.cam); renderer.setRenderTarget(null);
-  M.glass.visible = true;
-}
-
 // ===== 40_avatar.js =====
 // ---------- avatars: players, monsters and cosmetics ----------
 const LOCAL_LAYER = 5;
@@ -4286,7 +4244,6 @@ renderer.setAnimationLoop(() => {
   updateHall(t); updateGulper(dt, t); updateCandies(t); updateFireflies(t); updateFX(dt); updatePings(); updateMannequin(t, dt); updateCage();
   updateUI(dt, t); updateAudio(dt);
   renderMonsterCam();
-  updateMirror();
   renderer.render(scene, camera);
 });
 initNet(); initCloud();
