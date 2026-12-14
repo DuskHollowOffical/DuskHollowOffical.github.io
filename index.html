@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Duskhollow</title>
-<meta name="claude:search" content="Duskhollow is a multiplayer VR horror tag game for Meta Quest, phones and computers that opens straight into play. Players join rooms by code and run through night woods, a hedge maze, an abandoned ward and a flooded hall as survivors or monsters in Casual, Infection, Be The Monster and Don&#39;t Splash modes. A lantern-lit hut holds a candy-coloured shop, a retro computer for codes and settings, a room-wide jukebox, a glass elevator up to a huge computer facility with candy to collect, and a green one up to a sky-island sandbox where spawners make plush dummies to grab, throw and rip apart. It plays like social VR tag games such as Gorilla Tag.">
+<meta name="claude:search" content="Duskhollow is a multiplayer VR horror tag game for Meta Quest, phones and computers that opens straight into play. Players join rooms by code and run through night woods, a hedge maze, an abandoned ward and a flooded hall as survivors or monsters in Casual, Infection, Be The Monster and Don&#39;t Splash modes. A lantern-lit hut holds a retro computer for codes and settings, a room-wide jukebox, a glass elevator up to a huge computer facility with candy to collect, and a green one up to a sky-island sandbox where spawners make plush dummies to grab, throw and rip apart. It plays like social VR tag games such as Gorilla Tag.">
 <link rel="stylesheet" href="fonts/fonts.css">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#120a1c">
@@ -77,7 +77,7 @@ details td:first-child{color:var(--ink);white-space:nowrap}
   <aside class="side">
     <h2>Modes</h2>
     <ul class="modes">
-      <li><i style="background:#6fd3ff"></i><span><b>Casual</b>Hang out, shop, play music, or wander around as a monster.</span></li>
+      <li><i style="background:#6fd3ff"></i><span><b>Casual</b>Hang out, play music, or wander around as a monster.</span></li>
       <li><i style="background:#9dff5a"></i><span><b>Infection</b>One monster starts. Every survivor it tags turns into a monster too.</span></li>
       <li><i style="background:#ff5a5f"></i><span><b>Be The Monster</b>Vote for a map. One player hunts everyone for two minutes. A sonar ping every 45 seconds shows everyone through walls.</span></li>
       <li><i style="background:#ffd23f"></i><span><b>Don't Splash</b>Cross a flooded hall on platforms that sink under your feet. Touch the water and the Gulper comes for you. Up to seven rounds.</span></li>
@@ -709,16 +709,6 @@ const HUB = {};
   const bulbs = (ax, az, bx, bz, y, sag) => { const n = Math.floor(Math.hypot(bx - ax, bz - az) / 0.55); for (let i = 0; i <= n; i++) { const t = i / n; GL.push(part(new THREE.SphereGeometry(0.07, 6, 4), STRIPES[i % STRIPES.length], [lerp(ax, bx, t), y - Math.sin(t * Math.PI) * sag, lerp(az, bz, t)])); } };
   for (const s of [-1, 1]) { bulbs(-8.8, 8.6 * s, 8.8, 8.6 * s, 4.2, 0.35); bulbs(8.6 * s, -8.8, 8.6 * s, 8.8, 4.2, 0.35); }
   bulbs(-8.6, -8.6, 8.6, 8.6, 4.4, 0.6); bulbs(-8.6, 8.6, 8.6, -8.6, 4.4, 0.6);
-  // shop booth (north)
-  for (let i = 0; i < 16; i++) L.push(part(new THREE.BoxGeometry(0.4, 3.1, 0.2), STRIPES[i % 4], [-6.7 + i * 0.4 + 0.2, DECK_Y + 1.55, -8.95], [0, 0, 0], [1, 1, 1], 0.05));
-  addBox(-6.7, -0.3, 0, 3.5, -9.1, -8.8, 'shopwall');
-  for (let i = 0; i < 16; i++) L.push(part(new THREE.BoxGeometry(0.4, 0.08, 1.3), i % 2 ? '#ffffff' : '#ff5fb7', [-6.7 + i * 0.4 + 0.2, DECK_Y + 3.25, -8.35], [0.35, 0, 0]));
-  L.push(part(new THREE.CylinderGeometry(0.5, 0.55, 0.32, 20), '#ffd23f', [-1.5, DECK_Y + 0.16, -7.7]));
-  addCyl(-1.5, -7.7, 0.55, 0, DECK_Y + 0.32, 'pedestal');
-  // candy jars on a side shelf
-  L.push(part(new THREE.BoxGeometry(1.2, 0.9, 0.5), '#c86bff', [-6.1, DECK_Y + 0.45, -8.4]));
-  addBox(-6.7, -5.5, 0, DECK_Y + 0.9, -8.65, -8.15, 'shelf');
-  for (let i = 0; i < 3; i++) GL.push(part(new THREE.SphereGeometry(0.17, 10, 8), STRIPES[i + 1], [-6.5 + i * 0.4, DECK_Y + 1.08, -8.4]));
   // game board wall (south)
   L.push(part(new THREE.BoxGeometry(7.6, 3.1, 0.2), '#2a1b3a', [0, DECK_Y + 1.55, 8.95], [0, 0, 0], [1, 1, 1], 0.06));
   addBox(-3.8, 3.8, 0, 3.5, 8.85, 9.1, 'boardwall');
@@ -748,7 +738,6 @@ const HUB = {};
   // warm light in the hut + lantern glow
   const pl = new THREE.PointLight(0xffb070, 40, 22, 1.6); pl.position.set(0, 3.6, 0); Z.add(pl); HUB.light = pl;
   // signs
-  place(sign('CANDY SHOP', 3.0, 0.62, '#ff5fb7', '#2a0a1e', 'hub').mesh, -3.5, DECK_Y + 3.75, -8.7);
   place(sign('GAMES', 1.6, 0.45, '#ffd23f', '#2a1600', 'hub').mesh, -2.0, DECK_Y + 2.62, 8.8, Math.PI);
   place(sign('MONSTER CAM', 1.8, 0.4, '#ff5a5f', '#2a0608', 'hub').mesh, 2.5, DECK_Y + 2.52, 8.8, Math.PI);
   place(sign('COMPUTER', 1.4, 0.36, '#6fd3ff', '#06202a', 'hub').mesh, 8.5, DECK_Y + 2.15, 0, -Math.PI / 2);
@@ -3599,7 +3588,7 @@ let SPOTS = null;
 function hubSpots() { // places worth a visit: [standX, standZ, lookX, lookZ]
   if (SPOTS) return SPOTS;
   return SPOTS = {
-    hut: [[-3.4, -7, -3.4, -9], [-6.9, 0, -8.5, 0], [6.9, 0, 8.5, 0], [-1.8, 7.3, -1.8, 9], [2.5, 7.3, 2.5, 9], [0, 1, 0, 9]], // shop, jukebox, computer, game board, monster cam, middle
+    hut: [[-6.9, 0, -8.5, 0], [6.9, 0, 8.5, 0], [-1.8, 7.3, -1.8, 9], [2.5, 7.3, 2.5, 9], [0, 1, 0, 9]], // jukebox, computer, game board, monster cam, middle
     places: [[18, -20.3, 18, -19], [22.8, -23.3, 22.8, -22], [25.2, -20.3, 25.2, -19], [27.6, -17.3, 27.6, -16], [13.8, -20, 24, -20], [34.2, -20, 24, -20], // graveyard
       [-24, 16, -21, 16], [-27.7, 16, -24, 16], [-20.3, 16, -24, 16], [20, 26, 20, 29], [20, 22.8, 20, 26], [20, 29.2, 20, 26]], // both cabins, inside and at the doors
     lights: LIGHT_SPOTS, // lanterns, pumpkins, mushrooms
@@ -3789,7 +3778,7 @@ function updateBot(b, dt) {
 setTimeout(() => { try { navGrid('hub'); } catch (e) { } }, 1500);
 
 // ===== 80_ui.js =====
-// ---------- in-world UI: shop, computer, jukebox, game board, monster cam, wrist ----------
+// ---------- in-world UI: computer, jukebox, game board, monster cam, wrist ----------
 const UI = { dirty: true, hudT: 0, tvOn: null };
 function uiDirty() { UI.dirty = true; }
 const PAL = { bg: '#24133a', card: '#3a2152', card2: '#4c2a6b', ink: '#f6eedc', mute: '#bfaed1', acc: '#ff5a5f', gold: '#ffd23f', mint: '#6dffc0', sky: '#6fd3ff', pink: '#ff5fb7', lime: '#9dff5a' };
@@ -3803,103 +3792,6 @@ function btn(ctx, P, id, x, y, w, h, label, col, fn, { on = false, size = 30, in
 }
 function bgPanel(ctx, P, col = PAL.bg) { ctx.fillStyle = col; rr(ctx, 0, 0, P.cw, P.ch, 28); ctx.fill(); for (let i = 0; i < 5; i++) { ctx.fillStyle = STRIPES[i]; ctx.fillRect(28 + i * (P.cw - 56) / 5, 0, (P.cw - 56) / 5, 10); } }
 const mmss = ms => { ms = Math.max(0, ms); const s = Math.ceil(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
-
-// ----- shop -----
-const shop = { tab: 'c', sel: 0, msg: '' };
-function shopItems(tab = shop.tab) {
-  if (tab === 'c') return COLORS.map((c, i) => ({ kind: 'c', i, name: c[0], price: c[2], hex: c[1], owned: profile.owned.c.includes(i), on: profile.color === i }));
-  if (tab === 'k') return COSMETICS.map((c, i) => ({ kind: 'k', i, id: c[0], name: c[1], slot: c[2], price: c[3], owned: profile.owned.k.includes(c[0]), on: profile.eq[c[2]] === c[0] }));
-  return SIZES.map((s, i) => ({ kind: 's', i, name: s[0], scale: s[1], price: s[2], owned: profile.owned.s.includes(i), on: profile.size === i }));
-}
-function drawCosIcon(ctx, id, x, y, s) {
-  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.lineWidth = 3;
-  const F = (c, f) => { ctx.fillStyle = c; ctx.beginPath(); f(); ctx.fill(); };
-  switch (id) {
-    case 'party': F('#ff5fb7', () => { ctx.moveTo(-14, 16); ctx.lineTo(0, -20); ctx.lineTo(14, 16); }); F('#ffd23f', () => ctx.arc(0, -21, 5, 0, TAU)); break;
-    case 'witch': F('#24123a', () => { ctx.moveTo(-12, 10); ctx.lineTo(4, -22); ctx.lineTo(12, 10); }); F('#24123a', () => ctx.ellipse(0, 11, 22, 5, 0, 0, TAU)); F('#9dff5a', () => ctx.rect(-11, 4, 22, 4)); break;
-    case 'top': F('#15131a', () => ctx.rect(-10, -16, 20, 26)); F('#15131a', () => ctx.ellipse(0, 11, 19, 4, 0, 0, TAU)); F('#c8102e', () => ctx.rect(-10, 2, 20, 5)); break;
-    case 'crown': F('#ffcf3a', () => { ctx.moveTo(-16, 12); ctx.lineTo(-16, -8); ctx.lineTo(-8, 2); ctx.lineTo(0, -12); ctx.lineTo(8, 2); ctx.lineTo(16, -8); ctx.lineTo(16, 12); }); break;
-    case 'halo': ctx.strokeStyle = '#fff3a0'; ctx.lineWidth = 5; ctx.beginPath(); ctx.ellipse(0, 0, 18, 7, 0, 0, TAU); ctx.stroke(); break;
-    case 'horns': for (const s2 of [-1, 1]) F('#c8102e', () => { ctx.moveTo(s2 * 6, 10); ctx.lineTo(s2 * 16, -16); ctx.lineTo(s2 * 16, 10); }); break;
-    case 'bunny': for (const s2 of [-1, 1]) { F('#f4eef6', () => ctx.ellipse(s2 * 7, -2, 5, 18, s2 * 0.15, 0, TAU)); F('#ffb3d1', () => ctx.ellipse(s2 * 7, -2, 2, 12, s2 * 0.15, 0, TAU)); } break;
-    case 'prop': F('#6fd3ff', () => { ctx.arc(0, 10, 16, Math.PI, 0); }); ctx.fillStyle = '#ff5fb7'; ctx.fillRect(-16, -8, 32, 4); ctx.fillStyle = '#ffd23f'; ctx.fillRect(-2, -8, 4, 10); break;
-    case 'pumpkin': F('#e8670f', () => ctx.ellipse(0, 2, 18, 15, 0, 0, TAU)); F('#ffe36b', () => { ctx.moveTo(-9, -2); ctx.lineTo(-4, -8); ctx.lineTo(-1, -2); ctx.moveTo(1, -2); ctx.lineTo(4, -8); ctx.lineTo(9, -2); }); ctx.fillStyle = '#ffe36b'; ctx.fillRect(-8, 5, 16, 4); break;
-    case 'xmas': F('#d0202a', () => { ctx.moveTo(-14, 10); ctx.lineTo(4, -20); ctx.lineTo(14, 10); }); F('#ffffff', () => ctx.ellipse(0, 11, 17, 5, 0, 0, TAU)); F('#ffffff', () => ctx.arc(5, -21, 5, 0, TAU)); break;
-    case 'videobadge': F('#ff1f2e', () => rr(ctx, -18, -13, 36, 26, 7)); F('#ffffff', () => { ctx.moveTo(-5, -6); ctx.lineTo(7, 0); ctx.lineTo(-5, 6); }); break;
-    case 'tree': F('#1f8a3a', () => { ctx.moveTo(-13, 4); ctx.lineTo(0, -18); ctx.lineTo(13, 4); ctx.lineTo(18, 16); ctx.lineTo(-18, 16); }); F('#ffd23f', () => ctx.arc(0, -20, 4, 0, TAU)); break;
-    case 'shades': F('#0c0c10', () => { ctx.arc(-8, 0, 7, 0, TAU); ctx.arc(8, 0, 7, 0, TAU); }); ctx.fillStyle = '#0c0c10'; ctx.fillRect(-3, -2, 6, 3); break;
-    case 'stache': F('#3a2412', () => { ctx.ellipse(-7, 0, 9, 4, 0.35, 0, TAU); ctx.ellipse(7, 0, 9, 4, -0.35, 0, TAU); }); break;
-    case 'patch': ctx.strokeStyle = '#0c0c10'; ctx.beginPath(); ctx.moveTo(-18, -10); ctx.lineTo(18, 6); ctx.stroke(); F('#0c0c10', () => ctx.arc(6, 2, 8, 0, TAU)); break;
-    case 'nose': F('#ff2a3a', () => ctx.arc(0, 0, 10, 0, TAU)); break;
-    case 'cape': F('#c8102e', () => { ctx.moveTo(-8, -14); ctx.lineTo(8, -14); ctx.lineTo(16, 16); ctx.lineTo(-16, 16); }); break;
-    case 'wings': for (const s2 of [-1, 1]) F('#5b3a8a', () => { ctx.moveTo(0, 0); ctx.lineTo(s2 * 20, -12); ctx.lineTo(s2 * 17, 2); ctx.lineTo(s2 * 12, 0); ctx.lineTo(s2 * 8, 6); ctx.lineTo(s2 * 4, 2); }); break;
-    case 'pack': ctx.fillStyle = '#3f7a3a'; rr(ctx, -12, -14, 24, 28, 6); ctx.fill(); ctx.fillStyle = '#ffd23f'; ctx.fillRect(-9, -2, 18, 5); break;
-    case 'balloon': ctx.strokeStyle = '#ddd'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, 6); ctx.lineTo(2, 18); ctx.stroke(); F('#f2f6ff', () => ctx.ellipse(0, -6, 11, 13, 0, 0, TAU)); F('#14101c', () => { ctx.arc(-4, -8, 2, 0, TAU); ctx.arc(4, -8, 2, 0, TAU); }); break;
-  }
-  ctx.restore();
-}
-function shopAction() {
-  const it = shopItems()[shop.sel]; if (!it) return;
-  if (!it.owned) {
-    if (profile.candy < it.price) { shop.msg = 'Need ' + (it.price - profile.candy) + ' more candy'; sfx.deny(); uiDirty(); return; }
-    profile.candy -= it.price;
-    if (it.kind === 'c') { profile.owned.c.push(it.i); profile.color = it.i; }
-    else if (it.kind === 'k') { profile.owned.k.push(it.id); profile.eq[it.slot] = it.id; }
-    else { profile.owned.s.push(it.i); profile.size = it.i; }
-    shop.msg = 'Bought ' + it.name + '!'; sfx.buy();
-  } else {
-    if (it.kind === 'c') profile.color = it.i;
-    else if (it.kind === 'k') profile.eq[it.slot] = it.on ? '' : it.id;
-    else profile.size = it.i;
-    shop.msg = '';
-  }
-  profileChanged(); uiDirty();
-}
-UI.shop = new Panel(2.0, 1.25, 1024, 640, (ctx, P) => {
-  bgPanel(ctx, P);
-  ctx.fillStyle = PAL.card; rr(ctx, 24, 26, 300, 66, 18); ctx.fill();
-  ctx.fillStyle = PAL.gold; ctx.beginPath(); ctx.arc(62, 59, 17, 0, TAU); ctx.fill(); ctx.fillStyle = PAL.pink; ctx.fillRect(41, 55, 8, 8); ctx.fillRect(75, 55, 8, 8);
-  ctx.fillStyle = PAL.ink; fitText(ctx, profile.candy + ' candy', 190, 60, 200, 34, 800, FONT_UI);
-  [['c', 'COLORS', PAL.pink], ['k', 'HATS & MORE', PAL.mint], ['s', 'SIZES', PAL.gold]].forEach(([t, label, col], i) => btn(ctx, P, 'tab' + t, 344 + i * 224, 26, 212, 66, label, col, () => { shop.tab = t; shop.sel = 0; shop.msg = ''; uiDirty(); }, { on: shop.tab === t, dim: shop.tab !== t, size: 28 }));
-  const items = shopItems(), cw = 116, ch = 94;
-  items.forEach((it, k) => {
-    const x = 28 + (k % 5) * (cw + 8), y = 112 + Math.floor(k / 5) * (ch + 8), sel = k === shop.sel, fl = P.isFlash('it' + k);
-    ctx.fillStyle = fl ? '#ffffff' : sel ? PAL.card2 : PAL.card; rr(ctx, x, y, cw, ch, 14); ctx.fill();
-    if (sel) { ctx.lineWidth = 5; ctx.strokeStyle = '#fff'; rr(ctx, x + 2.5, y + 2.5, cw - 5, ch - 5, 12); ctx.stroke(); }
-    if (it.kind === 'c') { ctx.fillStyle = it.hex; ctx.beginPath(); ctx.arc(x + cw / 2, y + 36, 24, 0, TAU); ctx.fill(); if (COLORS[it.i][3]) { ctx.strokeStyle = it.hex; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x + cw / 2, y + 36, 31, 0, TAU); ctx.stroke(); } }
-    else if (it.kind === 'k') drawCosIcon(ctx, it.id, x + cw / 2, y + 38, 1.15);
-    else { ctx.fillStyle = PAL.ink; const s = it.scale; ctx.beginPath(); ctx.arc(x + cw / 2, y + 52 - 26 * s, 9 * s, 0, TAU); ctx.fill(); rr(ctx, x + cw / 2 - 10 * s, y + 52 - 16 * s, 20 * s, 24 * s, 8 * s); ctx.fill(); }
-    ctx.fillStyle = PAL.ink; fitText(ctx, it.name, x + cw / 2, y + 74, cw - 12, 19, 600);
-    ctx.fillStyle = it.on ? PAL.lime : it.owned ? PAL.mute : PAL.gold; ctx.textAlign = 'right'; ctx.font = '800 16px ' + FONT_UI;
-    ctx.fillText(it.on ? 'ON' : it.owned ? 'OWNED' : String(it.price), x + cw - 8, y + 14);
-    P.cell('it' + k, x, y, cw, ch, () => { shop.sel = k; shop.msg = ''; uiDirty(); });
-  });
-  const it = items[shop.sel];
-  ctx.fillStyle = PAL.card; rr(ctx, 660, 112, 340, 504, 20); ctx.fill();
-  if (it) {
-    ctx.fillStyle = PAL.ink; fitText(ctx, it.name, 830, 160, 300, 40);
-    ctx.fillStyle = PAL.mute; fitText(ctx, it.kind === 'c' ? (COLORS[it.i][3] ? 'Glowing color' : 'Body color') : it.kind === 'k' ? { hat: 'Head', face: 'Face', back: 'Back', badge: 'Chest' }[it.slot] + ' item' : 'Player size ' + it.scale + 'x', 830, 205, 300, 24, 600);
-    ctx.fillStyle = it.owned ? PAL.lime : PAL.gold; fitText(ctx, it.on ? 'Wearing it' : it.owned ? 'You own this' : it.price + ' candy', 830, 255, 300, 30);
-    if (shop.msg) { ctx.fillStyle = shop.msg.startsWith('Need') ? PAL.acc : PAL.lime; fitText(ctx, shop.msg, 830, 305, 310, 24, 600); }
-    const label = !it.owned ? 'BUY' : it.kind === 'k' ? (it.on ? 'TAKE OFF' : 'WEAR') : it.on ? 'WEARING' : 'USE';
-    btn(ctx, P, 'buy', 690, 420, 280, 96, label, !it.owned ? PAL.pink : PAL.mint, shopAction, { size: 40 });
-    ctx.fillStyle = PAL.mute; fitText(ctx, 'Preview on the mannequin', 830, 570, 300, 21, 600);
-  }
-});
-place(UI.shop.mesh, -4.3, DECK_Y + 1.58, -8.83);
-const mannequin = new Avatar(); mannequin.setTag('', '');
-function updateMannequin(t, dt) {
-  if (me.zone !== 'hub') return;
-  const it = shopItems()[shop.sel];
-  mannequin.setForm(-1);
-  let color = profile.color, eq = { ...profile.eq }, size = (SIZES[profile.size] || SIZES[2])[1];
-  if (it) { if (it.kind === 'c') color = it.i; else if (it.kind === 'k') eq[it.slot] = it.id; else size = it.scale; }
-  mannequin.setColor(color); for (const s of ['hat', 'face', 'back', 'badge']) mannequin.setCos(s, eq[s]); mannequin.setScale(size);
-  const base = DECK_Y + 0.32, hy = base + 1.35 * size, yaw = t * 0.6;
-  _q1.setFromEuler(_e1.set(0, yaw, 0));
-  _v1.set(-1.5, hy, -7.7); _v2.set(-1.5 + Math.cos(yaw) * -0.3 * size, hy - 0.6 * size, -7.7 + Math.sin(yaw) * 0.3 * size); _v3.set(-1.5 + Math.cos(yaw) * 0.3 * size, hy - 0.6 * size, -7.7 - Math.sin(yaw) * 0.3 * size);
-  mannequin.pose(_v1, _q1, _v2, _v3, base, dt, t);
-}
 
 // ----- computer -----
 const comp = { tab: 0, buf: '', msg: '' };
@@ -3948,7 +3840,7 @@ UI.screen = new Panel(0.8, 0.6, 512, 384, (ctx, P) => {
     if (voiceAvailable()) L.push(['VOICE: ' + (voice.on ? (voice.muted ? 'ON, MIC MUTED' : 'ON, MIC LIVE') : 'OFF'), '#ffd23f'], ['OPT1 TURN ON   OPT2 OFF'], ['OPT3 MUTE / UNMUTE MIC'], ['OPT4 VOLUME ' + S.voice + '/9'], ['PLAYERS NEAR YOU HEAR YOU'], ['VR: LEFT TRIGGER MUTES']);
     else L.push(['VOICE: NOT AVAILABLE HERE', '#ffd23f'], ['CLAUDE.AI BLOCKS MICROPHONES'], ['YOUR OWN COPY OF THE GAME'], ['ON A WEBSITE HAS VOICE'], ['QUICK CHAT: YOUR WRIST'], ['OR KEYS 1-6']);
   }
-  else L.push(['GAME BOARD: MODE + START', '#ffd23f'], ['ELEVATORS: FACILITY, SANDBOX'], ['SANDBOX: GRIP GRABS DUMMIES'], ['SHOP: SPEND CANDY'], ['WRIST: QUICK CHAT, MIC'], ['HOLD Y / PRESS R: HUT'], ['B / Q: FLASHLIGHT OR POWER']);
+  else L.push(['GAME BOARD: MODE + START', '#ffd23f'], ['ELEVATORS: FACILITY, SANDBOX'], ['SANDBOX: GRIP GRABS DUMMIES'], ['WRIST: QUICK CHAT, MIC'], ['HOLD Y / PRESS R: HUT'], ['B / Q: FLASHLIGHT OR POWER']);
   if (comp.msg) L.push([comp.msg, '#ff8a8e']);
   ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   L.forEach(([s, c], i) => { ctx.fillStyle = c || '#9dfcff'; ctx.font = `400 ${i === 0 ? 34 : 29}px ${FONT_TERM}`; ctx.fillText(s, 18, 62 + i * 42); });
@@ -3982,7 +3874,7 @@ UI.juke = new Panel(0.9, 0.9, 512, 512, (ctx, P) => {
 place(UI.juke.mesh, -8.03, DECK_Y + 1.5, 0, Math.PI / 2);
 
 // ----- game board -----
-const MODE_INFO = ['Hang out, shop, play music and roam the woods.', 'One monster. Each survivor it tags becomes a monster too. 3 minutes.', 'Vote a map, one player hunts the rest for 2 minutes. Sonar ping every 45 s.', 'Cross the flooded hall on sinking crates. Splash and the Gulper comes. 7 rounds.'];
+const MODE_INFO = ['Hang out, play music and roam the woods.', 'One monster. Each survivor it tags becomes a monster too. 3 minutes.', 'Vote a map, one player hunts the rest for 2 minutes. Sonar ping every 45 s.', 'Cross the flooded hall on sinking crates. Splash and the Gulper comes. 7 rounds.'];
 UI.board = new Panel(2.24, 1.4, 1024, 640, (ctx, P) => {
   bgPanel(ctx, P);
   const g = G.g || freshG(), hn = hostNow(), peers = netPeers();
@@ -4079,7 +3971,7 @@ function updateUI(dt, t) {
   const live = g && g.ph !== 'i';
   if (UI.dirty || (live && UI.hudT <= 0)) {
     UI.hudT = 1; UI.dirty = false;
-    UI.board.dirty = UI.screen.dirty = UI.juke.dirty = UI.shop.dirty = UI.wrist.dirty = true;
+    UI.board.dirty = UI.screen.dirty = UI.juke.dirty = UI.wrist.dirty = true;
     const [a, b, c] = statusLines();
     $('#info').innerHTML = ''; for (const [s, w] of [[a, 1], [b, 0], [c, 0]]) { const d = document.createElement('div'); if (w) { const bb = document.createElement('b'); bb.textContent = s; d.appendChild(bb); } else d.textContent = s; $('#info').appendChild(d); }
     $('#candy').textContent = profile.candy + ' candy';
@@ -4116,7 +4008,7 @@ function beginPlay() {
   $('#title').classList.add('hide'); $('#hud').classList.add('on');
   $('#touch').classList.toggle('on', IS_TOUCH && !renderer.xr.isPresenting);
   $('#cross').style.display = IS_TOUCH ? 'none' : 'block';
-  if (first) { teleportTo(SPAWN.hub[0], 0); toast('Welcome to Duskhollow\nShop ahead · game board behind you', '#ffd23f', 4200); }
+  if (first) { teleportTo(SPAWN.hub[0], 0); toast('Welcome to Duskhollow\nGame board behind you', '#ffd23f', 4200); }
   publishLook(); uiDirty();
   if (!IS_TOUCH && !renderer.xr.isPresenting) { try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => { }); } catch (e) { } }
 }
@@ -4241,14 +4133,14 @@ renderer.setAnimationLoop(() => {
   updateRemotes(dt, t);
   voiceTick();
   applyZoneLook();
-  updateHall(t); updateGulper(dt, t); updateCandies(t); updateFireflies(t); updateFX(dt); updatePings(); updateMannequin(t, dt); updateCage();
+  updateHall(t); updateGulper(dt, t); updateCandies(t); updateFireflies(t); updateFX(dt); updatePings(); updateCage();
   updateUI(dt, t); updateAudio(dt);
   renderMonsterCam();
   renderer.render(scene, camera);
 });
 initNet(); initCloud();
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { for (const p of ALL_PANELS) p.dirty = true; for (const R of remotes.values()) R.av.tagText = '\u0000'; });
-window.__dh = { me, G, net, remotes, get profile() { return profile; }, set profile(p) { profile = sanitizeProfile(p); profileChanged(); }, request, teleportTo, beginPlay, SPAWN, ORIGIN, HALL, shop, comp, UI, PANELS, ALL_PANELS, compType, compEnter, compOpt, shopAction, joinCode, joinPublic, goSolo, music, TRACKS, rig, camera, renderer, scene, inp, hostNow, netPeers, roleOf, GU, voice, voiceEnable, voiceDisable, toggleMute, quickChat, PN, navDir, collideXZ, BOTS, botsTick, navGrid, hubSpots, clearAt, LIFTS, LAB, LAB_CANDY, CANDY_SETS, liftPhase, zoneAt, queryColl, COLL, LIGHT_SPOTS, CANDY_SPOTS, THREE, SBX, sbxSpawn, sbxClear, NPC, NPC_JOINTS, updateSandbox, npcSim, npcContacts, npcDraw, fxUpdate, npcSeams, npcSleep, get myRide() { return myRide; }, setPaused: v => { paused = v; } };
+window.__dh = { me, G, net, remotes, get profile() { return profile; }, set profile(p) { profile = sanitizeProfile(p); profileChanged(); }, request, teleportTo, beginPlay, SPAWN, ORIGIN, HALL, comp, UI, PANELS, ALL_PANELS, compType, compEnter, compOpt, joinCode, joinPublic, goSolo, music, TRACKS, rig, camera, renderer, scene, inp, hostNow, netPeers, roleOf, GU, voice, voiceEnable, voiceDisable, toggleMute, quickChat, PN, navDir, collideXZ, BOTS, botsTick, navGrid, hubSpots, clearAt, LIFTS, LAB, LAB_CANDY, CANDY_SETS, liftPhase, zoneAt, queryColl, COLL, LIGHT_SPOTS, CANDY_SPOTS, THREE, SBX, sbxSpawn, sbxClear, NPC, NPC_JOINTS, updateSandbox, npcSim, npcContacts, npcDraw, fxUpdate, npcSeams, npcSleep, get myRide() { return myRide; }, setPaused: v => { paused = v; } };
 setTimeout(() => beginPlay(), 300); // no title menu: the game starts straight away (and goes into VR on a headset)
 
 </script>
