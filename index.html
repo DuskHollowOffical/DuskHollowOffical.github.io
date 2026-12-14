@@ -236,7 +236,7 @@ const MAX_PLAYERS = 10;
 
 // ---------- profile (saved progress) ----------
 const LS_KEY = 'duskhollow.profile.v1';
-const DEFAULT_SET = { turn: 0, snap: 45, smooth: 4, move: 0, vig: 1, music: 6, sfx: 8, voice: 8 };
+const DEFAULT_SET = { turn: 0, snap: 45, smooth: 4, move: 0, vig: 1, music: 6, sfx: 8, voice: 8, vauto: 1 }; // vauto: ask for the mic and start voice chat at launch
 function sanitizeProfile(p) {
   const d = { v: 1, name: 'GHOUL' + irand(100, 999), color: irand(0, 5), owned: { c: [0, 1, 2, 3, 4, 5], k: [], s: [2] }, eq: { hat: '', face: '', back: '', badge: '' }, size: 2, mt: -1, candy: 250, set: { ...DEFAULT_SET } };
   if (!p || typeof p !== 'object') return d;
@@ -3156,26 +3156,47 @@ addEventListener('pagehide', () => { try { if (PN.hub) PN.hub.hp.destroy(); if (
 // ---------- proximity voice chat (WebRTC) and quick chat ----------
 // Live voice needs a page that may use the microphone, which claude.ai's game pages may not.
 // It runs over the same WebRTC peers as self-hosted rooms; quick chat works everywhere.
-const voice = { on: false, muted: false, stream: null, calls: new Map(), bus: null, level: 0, an: null, buf: null, tick: 0 };
+const voice = { on: false, muted: false, stream: null, calls: new Map(), bus: null, level: 0, an: null, buf: null, tick: 0, asking: false, asked: false };
 const voiceAvailable = () => net.kind === 'peer' && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
 const voiceFlag = () => voice.on ? (voice.muted ? 2 : 1) : null;
 function voiceBus() { if (!voice.bus && actx) { voice.bus = actx.createGain(); voice.bus.connect(master); applyVoiceVol(); } return voice.bus; }
 function applyVoiceVol() { if (voice.bus) voice.bus.gain.value = Math.pow(profile.set.voice / 9, 1.4) * 1.6; }
 profileListeners.push(applyVoiceVol);
-async function voiceEnable() {
-  if (voice.on) return;
-  if (!voiceAvailable()) { toast(net.kind === 'room' ? 'Voice chat is blocked on claude.ai\nUse quick chat, or your own copy of the game' : 'Voice chat needs an online room', '#ff8a8e', 3800); return; }
-  audioStart();
+// On its own website and in the Quest app the game asks for the microphone as it starts, and voice chat comes on if the
+// player allows it. It doesn't ask on claude.ai (its game pages can't use a microphone) or in offline practice, and a
+// player who turns voice off at the computer isn't asked again at the next launch (profile.set.vauto).
+const voiceCanAsk = () => !(window.claude && claude.use) && !HASH.includes('offline') && !LOCALNET && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+function voiceAskSoon(ms) {
+  if (voice.asked || voice.on || !profile.set.vauto || !voiceCanAsk()) return;
+  voice.asked = true;
+  setTimeout(async () => {
+    try { const p = navigator.permissions && await navigator.permissions.query({ name: 'microphone' }); if (p && p.state === 'denied') return; } catch (e) { }
+    voiceEnable(true);
+  }, ms);
+}
+async function voiceEnable(auto = false) {
+  if (voice.on || voice.asking) return;
+  if (!auto && !voiceAvailable()) { toast(net.kind === 'room' ? 'Voice chat is blocked on claude.ai\nUse quick chat, or your own copy of the game' : 'Voice chat needs an online room', '#ff8a8e', 3800); return; }
+  audioStart(); voice.asking = true;
   try { voice.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
-  catch (e) { toast('Microphone blocked\nAllow it for this site, then try again', '#ff8a8e', 3800); uiDirty(); return; }
+  catch (e) {
+    voice.asking = false; uiDirty();
+    if (!auto) toast('Microphone blocked\nAllow it for this site, then try again', '#ff8a8e', 3800);
+    else if (!e || e.name !== 'NotFoundError') toast('Voice chat is off\nAllow the microphone to talk, or turn it on at the computer', '#c9b8d6', 4200, true); // no mic at all: say nothing
+    return;
+  }
+  voice.asking = false;
+  if (voice.on) return;
   voice.on = true; voice.muted = false;
+  if (!profile.set.vauto) { profile.set.vauto = 1; profileChanged(); }
   if (actx) { const src = actx.createMediaStreamSource(voice.stream); voice.an = actx.createAnalyser(); voice.an.fftSize = 256; voice.buf = new Uint8Array(256); src.connect(voice.an); }
-  applyMute(); toast('Voice chat on\nPlayers near you can hear you', '#6dff9a');
+  applyMute(); toast('Voice chat on\nPlayers near you can hear you', '#6dff9a', 2600, auto);
 }
 function voiceDisable() {
   voice.on = false; for (const id of [...voice.calls.keys()]) endCall(id);
   if (voice.stream) voice.stream.getTracks().forEach(t => t.stop());
   voice.stream = null; voice.an = null; voice.level = 0; netSet({ vo: null }); uiDirty();
+  if (profile.set.vauto) { profile.set.vauto = 0; profileChanged(); } // they chose quiet: don't switch it back on at the next launch
 }
 function applyMute() { if (voice.stream) voice.stream.getAudioTracks().forEach(t => { t.enabled = !voice.muted; }); netSet({ vo: voiceFlag() }); uiDirty(); }
 function toggleMute() {
@@ -4185,6 +4206,7 @@ async function startXR(s) {
   renderer.xr.setFoveation && renderer.xr.setFoveation(1);
   vrState.failed = false; vrPrompt(false);
   beginPlay();
+  voiceAskSoon(1500); // in VR the browser shows its microphone question in the headset, as when VOICE is pressed there
 }
 function onXREnd() {
   attachFPHands(); rig.rotation.set(0, 0, 0); camera.position.set(0, EYE, 0);
@@ -4227,12 +4249,14 @@ for (const ev of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev, ()
   let ok = false;
   try { ok = !!(navigator.xr && await navigator.xr.isSessionSupported('immersive-vr')); } catch (e) { ok = false; }
   vrState.supported = ok; $('#btnVR').disabled = !ok;
+  if (!ok) voiceAskSoon(700); // no headset: ask for the microphone straight away
   $('#vrnote').textContent = ok ? 'Headset found. Press Enter VR to go back in.' : 'To play in VR, open this page in the Meta Quest Browser. You can play on this screen now.';
   if (!ok) return;
   navigator.xr.addEventListener('sessiongranted', () => enterVR(false)); // arriving from another VR page: carry straight on in VR
   const went = await Promise.race([enterVR(false), new Promise(r => setTimeout(() => r(null), 2000))]);
   if (went) return;
   if (went === null) vrState.busy = false; // the browser hasn't answered yet: let a press try as well
+  voiceAskSoon(0); // a headset browser waiting for a press: ask now, before going into VR
   if (!renderer.xr.isPresenting) { vrPrompt(true, 'Pull the trigger to enter VR'); offerVR(); }
 })();
 if (IS_TOUCH) setupTouch();
@@ -4735,7 +4759,7 @@ renderer.setAnimationLoop(() => {
 });
 initNet(); initCloud();
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { for (const p of ALL_PANELS) p.dirty = true; for (const R of remotes.values()) R.av.tagText = '\u0000'; });
-window.__dh = { me, G, net, remotes, get profile() { return profile; }, set profile(p) { profile = sanitizeProfile(p); profileChanged(); }, request, teleportTo, beginPlay, SPAWN, ORIGIN, HALL, shop, comp, UI, PANELS, ALL_PANELS, compType, compEnter, compOpt, shopAction, SHOP, SHOP_SETS, SHOP_PANELS, SHOP_AV, bundleBuy, bundleCost, inShopInside, get shopIn() { return SHOP_IN; }, joinCode, joinPublic, goSolo, music, TRACKS, rig, camera, renderer, scene, inp, hostNow, netPeers, roleOf, GU, voice, voiceEnable, voiceDisable, toggleMute, quickChat, PN, navDir, collideXZ, BOTS, botsTick, navGrid, hubSpots, clearAt, LIFTS, LAB, LAB_CANDY, CANDY_SETS, liftPhase, zoneAt, queryColl, COLL, LIGHT_SPOTS, CANDY_SPOTS, THREE, SBX, sbxSpawn, sbxClear, NPC, NPC_JOINTS, updateSandbox, npcSim, npcContacts, npcDraw, fxUpdate, npcSeams, npcSleep, get myRide() { return myRide; }, setPaused: v => { paused = v; } };
+window.__dh = { me, G, net, remotes, get profile() { return profile; }, set profile(p) { profile = sanitizeProfile(p); profileChanged(); }, request, teleportTo, beginPlay, SPAWN, ORIGIN, HALL, shop, comp, UI, PANELS, ALL_PANELS, compType, compEnter, compOpt, shopAction, SHOP, SHOP_SETS, SHOP_PANELS, SHOP_AV, bundleBuy, bundleCost, inShopInside, get shopIn() { return SHOP_IN; }, joinCode, joinPublic, goSolo, music, TRACKS, rig, camera, renderer, scene, inp, hostNow, netPeers, roleOf, GU, voice, voiceEnable, voiceDisable, voiceAskSoon, voiceCanAsk, toggleMute, quickChat, PN, navDir, collideXZ, BOTS, botsTick, navGrid, hubSpots, clearAt, LIFTS, LAB, LAB_CANDY, CANDY_SETS, liftPhase, zoneAt, queryColl, COLL, LIGHT_SPOTS, CANDY_SPOTS, THREE, SBX, sbxSpawn, sbxClear, NPC, NPC_JOINTS, updateSandbox, npcSim, npcContacts, npcDraw, fxUpdate, npcSeams, npcSleep, get myRide() { return myRide; }, setPaused: v => { paused = v; } };
 setTimeout(() => beginPlay(), 300); // no title menu: the game starts straight away (and goes into VR on a headset)
 
 </script>
