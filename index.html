@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Duskhollow</title>
-<meta name="claude:search" content="Duskhollow is a multiplayer VR horror tag game for Meta Quest, phones and computers that opens straight into play. Players join rooms by code and run through night woods, a hedge maze, an abandoned ward and a flooded hall as survivors or monsters in Casual, Infection, Be The Monster and Don&#39;t Splash modes. A lantern-lit hut holds a retro computer for codes and settings, a room-wide jukebox, a glass elevator up to a huge computer facility with candy to collect, and a green one up to a sky-island sandbox where spawners make plush dummies to grab, throw and rip apart. It plays like social VR tag games such as Gorilla Tag.">
+<meta name="claude:search" content="Duskhollow is a multiplayer VR horror tag game for Meta Quest, phones and computers that opens straight into play. Players join rooms by code and run through night woods, a hedge maze, an abandoned ward and a flooded hall as survivors or monsters in Casual, Infection, Be The Monster and Don&#39;t Splash modes. A lantern-lit hut holds a retro computer for codes and settings, a room-wide jukebox, a grey hallway to a walk-in Christmas candy shop, a glass elevator up to a huge computer facility with candy to collect, and a green one up to a sky-island sandbox where spawners make plush dummies to grab, throw and rip apart. It plays like social VR tag games such as Gorilla Tag.">
 <link rel="stylesheet" href="fonts/fonts.css">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#120a1c">
@@ -77,7 +77,7 @@ details td:first-child{color:var(--ink);white-space:nowrap}
   <aside class="side">
     <h2>Modes</h2>
     <ul class="modes">
-      <li><i style="background:#6fd3ff"></i><span><b>Casual</b>Hang out, play music, or wander around as a monster.</span></li>
+      <li><i style="background:#6fd3ff"></i><span><b>Casual</b>Hang out, shop, play music, or wander around as a monster.</span></li>
       <li><i style="background:#9dff5a"></i><span><b>Infection</b>One monster starts. Every survivor it tags turns into a monster too.</span></li>
       <li><i style="background:#ff5a5f"></i><span><b>Be The Monster</b>Vote for a map. One player hunts everyone for two minutes. A sonar ping every 45 seconds shows everyone through walls.</span></li>
       <li><i style="background:#ffd23f"></i><span><b>Don't Splash</b>Cross a flooded hall on platforms that sink under your feet. Touch the water and the Gulper comes for you. Up to seven rounds.</span></li>
@@ -220,6 +220,7 @@ const COSMETICS = [ // id, name, slot, price
   ['shades', 'Sunglasses', 'face', 80], ['stache', 'Mustache', 'face', 40], ['patch', 'Eye Patch', 'face', 70], ['nose', 'Clown Nose', 'face', 60],
   ['cape', 'Cape', 'back', 150], ['wings', 'Bat Wings', 'back', 220], ['pack', 'Backpack', 'back', 90], ['balloon', 'Ghost Balloon', 'back', 120],
   ['xmas', 'Christmas Hat', 'hat', 500], ['videobadge', 'Video Badge', 'badge', 200], ['tree', 'Christmas Tree Badge', 'badge', 600],
+  ['beard', 'Santa Beard', 'face', 250], ['belt', 'Santa Belt', 'badge', 300],
 ];
 const COS_BY_ID = Object.fromEntries(COSMETICS.map(c => [c[0], c]));
 const SIZES = [['Tiny', 0.6, 150], ['Small', 0.8, 60], ['Normal', 1, 0], ['Big', 1.2, 60], ['Giant', 1.4, 150]];
@@ -690,6 +691,34 @@ function sign(text, w, h, bg, fg, zone, font = FONT_UI, weight = 800) {
 function place(obj, x, y, z, ry = 0, zone = 'hub') { obj.position.set(x, y, z); obj.rotation.y = ry; ZONES[zone].add(obj); return obj; }
 const STRIPES = ['#ff5fb7', '#ffd23f', '#6dffc0', '#6fd3ff', '#c86bff'];
 
+// ---------- the candy shop's layout (built in 85_shop.js) ----------
+// North is -z. A grey hallway runs north from the hut deck to the shop's main hall, which has a back room with the
+// full catalog. Both elevators stand well clear of it: the Facility lift is west of the hut (x -12.6..-10, z 1.6..4.4)
+// and the Sandbox lift east of it (x 10..12.6, z -4.5..-1.7), while the shop starts at the deck's north edge (z -9).
+const SHOP = (() => {
+  const X = -4.4;
+  return {
+    X,
+    hall: { x0: X - 1.6, x1: X + 1.6, z0: -23.0, z1: -9.0, h: 3.3, t: 0.25 }, // interior box and wall thickness
+    main: { x0: X - 11, x1: X + 11, z0: -41.3, z1: -23.3, h: 5.6, t: 0.3 },
+    back: { x0: X - 6, x1: X + 6, z0: -48.3, z1: -41.6, h: 4.0, t: 0.3 },
+    feat: { x: X, z: -32.3 }, gold: { x: X - 8.2, z: -32.3 }, tree: { x: X + 7.2, z: -37.6 },
+    eastDoor: [-33.5, -31.1], backDoor: [X - 2, X + 2],
+    catalog: { x: X - 1.3, z: -48.27 }, preview: { x: X + 1.6, z: -46.8 },
+  };
+})();
+const SHOP_RECTS = [ // outer footprints [x0, x1, z0, z1]: hallway, main hall, back room
+  [SHOP.hall.x0 - SHOP.hall.t, SHOP.hall.x1 + SHOP.hall.t, SHOP.hall.z0, SHOP.hall.z1],
+  [SHOP.main.x0 - SHOP.main.t, SHOP.main.x1 + SHOP.main.t, SHOP.main.z0 - SHOP.main.t, SHOP.main.z1 + SHOP.main.t],
+  [SHOP.back.x0 - SHOP.back.t, SHOP.back.x1 + SHOP.back.t, SHOP.back.z0 - SHOP.back.t, SHOP.back.z1],
+];
+function inShopRect(x, z, m = 0) { for (const r of SHOP_RECTS) if (x > r[0] - m && x < r[1] + m && z > r[2] - m && z < r[3] + m) return true; return false; }
+function inShopInside(x, z, m = 0.15) { for (const r of [SHOP.hall, SHOP.main, SHOP.back]) if (x > r.x0 - m && x < r.x1 + m && z > r.z0 - m && z < r.z1 + m) return true; return false; }
+const SHOP_SPOTS = [ // [standX, standZ, lookX, lookZ] for curious bots
+  [SHOP.X, -16, SHOP.X, -9], [SHOP.X, -28.1, SHOP.X, -29], [SHOP.gold.x + 2.6, SHOP.gold.z, SHOP.gold.x, SHOP.gold.z],
+  [SHOP.tree.x - 2.6, SHOP.tree.z + 1.6, SHOP.tree.x, SHOP.tree.z], [SHOP.catalog.x, SHOP.catalog.z + 1.6, SHOP.catalog.x, SHOP.catalog.z],
+];
+
 // ---------- hub: the hut ----------
 const HUB = {};
 (function buildHub() {
@@ -762,9 +791,9 @@ let fireflies = null;
   const trees = [];
   for (let tries = 0; trees.length < 150 && tries < 4000; tries++) { const a = R() * TAU, r = 14 + Math.sqrt(R()) * 41, x = Math.cos(a) * r, z = Math.sin(a) * r; if (ok(x, z, 3.4, trees)) trees.push([x, z, Math.floor(R() * 3), 0.8 + R() * 0.5, R() * TAU]); }
   for (let i = 0; i < 120; i++) { const a = i / 120 * TAU + R() * 0.03, r = 58 + R() * 6; trees.push([Math.cos(a) * r, Math.sin(a) * r, Math.floor(R() * 3), 0.9 + R() * 0.5, R() * TAU, 1]); }
-  const geos = [treeA, treeB, treeC];
+  const geos = [treeA, treeB, treeC], standing = trees.filter(t => t[5] || !inShopRect(t[0], t[1], 2.8 * t[3]));
   for (let v = 0; v < 3; v++) {
-    const mine = trees.filter(t => t[2] === v), im = new THREE.InstancedMesh(geos[v], MAT.vc, mine.length);
+    const mine = standing.filter(t => t[2] === v), im = new THREE.InstancedMesh(geos[v], MAT.vc, mine.length);
     mine.forEach((t, i) => { _m1.compose(_v1.set(t[0], 0, t[1]), _q1.setFromAxisAngle(_v2.set(0, 1, 0), t[4]), _v3.setScalar(t[3])); im.setMatrixAt(i, _m1); if (!t[5]) addCyl(t[0], t[1], (v === 2 ? 0.3 : 0.38) * t[3], 0, 8, 'tree'); });
     im.computeBoundingSphere(); Z.add(im);
   }
@@ -793,10 +822,11 @@ let fireflies = null;
     GL.push(part(new THREE.BoxGeometry(0.3, 0.3, 0.3), '#ffb347', [cx, H - 0.4, cz]));
   }
   // rocks
-  for (let i = 0; i < 22; i++) { let x, z, tries = 0; do { const a = R() * TAU, r = 15 + R() * 38; x = Math.cos(a) * r; z = Math.sin(a) * r; } while (!ok(x, z, 2, trees) && ++tries < 30); const s = 0.5 + R() * 0.9; L.push(part(new THREE.DodecahedronGeometry(s, 0), '#55565c', [x, s * 0.5, z], [R(), R(), R()], [1.2, 0.8, 1], 0.25)); addCyl(x, z, s * 1.05, 0, s * 1.2, 'rock'); }
+  for (let i = 0; i < 22; i++) { let x, z, tries = 0; do { const a = R() * TAU, r = 15 + R() * 38; x = Math.cos(a) * r; z = Math.sin(a) * r; } while (!ok(x, z, 2, trees) && ++tries < 30); const s = 0.5 + R() * 0.9, rot = [R(), R(), R()]; if (inShopRect(x, z, s + 0.6)) continue; L.push(part(new THREE.DodecahedronGeometry(s, 0), '#55565c', [x, s * 0.5, z], rot, [1.2, 0.8, 1], 0.25)); addCyl(x, z, s * 1.05, 0, s * 1.2, 'rock'); }
   // snowmen (they used to be pumpkins): three white balls, a carrot nose, coal eyes and a top hat
   for (let i = 0; i < 16; i++) {
     const a = R() * TAU, r = 10 + R() * 40, x = Math.cos(a) * r, z = Math.sin(a) * r, ry = Math.atan2(-x, -z), s = 0.7 + R() * 0.5;
+    if (inShopRect(x, z, 0.9)) continue;
     const fx = Math.sin(ry), fz = Math.cos(ry);
     L.push(part(new THREE.SphereGeometry(0.3 * s, 12, 10), '#f4f8ff', [x, 0.3 * s, z], [0, 0, 0], [1, 1, 1], 0.04));
     L.push(part(new THREE.SphereGeometry(0.22 * s, 12, 10), '#f4f8ff', [x, 0.78 * s, z], [0, 0, 0], [1, 1, 1], 0.04));
@@ -810,7 +840,7 @@ let fireflies = null;
   }
   // glowing mushroom clusters
   const mcol = ['#5ef1ff', '#c86bff', '#ff5fb7', '#9dff5a'];
-  for (let i = 0; i < 34; i++) { const a = R() * TAU, r = 9 + R() * 46, x = Math.cos(a) * r, z = Math.sin(a) * r, c = mcol[i % 4]; LIGHT_SPOTS.push([x - x / r, z - z / r, x, z]); for (let k = 0; k < 4; k++) { const ox = x + (R() - 0.5) * 0.8, oz = z + (R() - 0.5) * 0.8, h = 0.08 + R() * 0.18; L.push(part(new THREE.CylinderGeometry(0.02, 0.03, h, 4), '#d8d2c0', [ox, h / 2, oz])); GL.push(part(new THREE.SphereGeometry(0.06 + R() * 0.05, 7, 4, 0, TAU, 0, Math.PI / 2), c, [ox, h, oz])); } }
+  for (let i = 0; i < 34; i++) { const a = R() * TAU, r = 9 + R() * 46, x = Math.cos(a) * r, z = Math.sin(a) * r, c = mcol[i % 4], skip = inShopRect(x, z, 0.8); if (!skip) LIGHT_SPOTS.push([x - x / r, z - z / r, x, z]); for (let k = 0; k < 4; k++) { const ox = x + (R() - 0.5) * 0.8, oz = z + (R() - 0.5) * 0.8, h = 0.08 + R() * 0.18, cap = 0.06 + R() * 0.05; if (skip) continue; L.push(part(new THREE.CylinderGeometry(0.02, 0.03, h, 4), '#d8d2c0', [ox, h / 2, oz])); GL.push(part(new THREE.SphereGeometry(cap, 7, 4, 0, TAU, 0, Math.PI / 2), c, [ox, h, oz])); } }
   // lantern posts in a ring around the hut
   for (let i = 0; i < 10; i++) { const a = i / 10 * TAU + 0.2, x = Math.cos(a) * 12.5, z = Math.sin(a) * 12.5; LIGHT_SPOTS.push([Math.cos(a) * 11.6, Math.sin(a) * 11.6, x, z]); L.push(part(new THREE.CylinderGeometry(0.06, 0.08, 2.2, 6), '#222', [x, 1.1, z])); GL.push(part(new THREE.BoxGeometry(0.24, 0.3, 0.24), i % 2 ? '#4dff7a' : '#ff4d4d', [x, 2.3, z])); addCyl(x, z, 0.12, 0, 2.5, 'lamp'); }
   Z.add(meshOf(L)); Z.add(meshOf(GL, MAT.glow));
@@ -818,14 +848,15 @@ let fireflies = null;
   for (let i = 0; i < 10; i++) {
     for (let tries = 0; tries < 60; tries++) {
       const a = i / 10 * TAU + (R() - 0.5) * 0.4, r = 26 + R() * 18, x = Math.cos(a) * r, z = Math.sin(a) * r;
-      if (clearAt(x, z, 1.3)) { SPAWN.woods.push(new V3(x, 0, z)); break; }
+      if (clearAt(x, z, 1.3) && !inShopRect(x, z, 1.5)) { SPAWN.woods.push(new V3(x, 0, z)); break; }
     }
   }
   while (SPAWN.woods.length < 10) SPAWN.woods.push(new V3(0, DECK_Y, 3));
-  for (let tries = 0; CANDY_SPOTS.length < 14 && tries < 400; tries++) { const a = R() * TAU, r = 12 + R() * 40, x = Math.cos(a) * r, z = Math.sin(a) * r; if (clearAt(x, z, 1.0)) CANDY_SPOTS.push(new V3(x, 0.9, z)); }
+  for (let tries = 0; CANDY_SPOTS.length < 14 && tries < 400; tries++) { const a = R() * TAU, r = 12 + R() * 40, x = Math.cos(a) * r, z = Math.sin(a) * r; if (clearAt(x, z, 1.0) && !inShopRect(x, z, 1.2)) CANDY_SPOTS.push(new V3(x, 0.9, z)); }
   // fireflies
   const n = 140, pos = new Float32Array(n * 3), cols = new Float32Array(n * 3), base = [];
   for (let i = 0; i < n; i++) { const a = R() * TAU, r = 8 + R() * 46; base.push([Math.cos(a) * r, 0.6 + R() * 3, Math.sin(a) * r, R() * TAU]); const c = new THREE.Color(pick(['#d8ff6b', '#9dffea', '#ffd86b'])); cols.set([c.r, c.g, c.b], i * 3); }
+  for (const b of base) if (inShopRect(b[0], b[2], 0.6)) { b[0] = -b[0]; b[2] = -b[2]; }
   const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); fg.setAttribute('color', new THREE.BufferAttribute(cols, 3));
   fireflies = new THREE.Points(fg, new THREE.PointsMaterial({ size: 0.09, vertexColors: true, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending }));
   fireflies.userData.base = base; fireflies.frustumCulled = false; Z.add(fireflies);
@@ -2144,12 +2175,16 @@ function updateSandbox(dt, t) {
 }
 
 // ---------- snow: falls outside the hut and across the wider world (not indoors) ----------
-const SNOW = { n: 1200, box: 30, geo: null, pts: null, vel: null };
+const SNOW = { n: 1200, box: 30, geo: null, pts: null, vel: null, sim: null };
+// covered places where no snow falls: [x0, x1, z0, z1, roof height]. The shop itself lets snow drift down inside.
+const SNOW_ROOFS = [[-9.6, 9.6, -9.6, 9.6, 4.7], [SHOP_RECTS[0][0], SHOP_RECTS[0][1], SHOP_RECTS[0][2], SHOP_RECTS[0][3], DECK_Y + SHOP.hall.h + 0.4]];
 function snowSetup() {
-  const pos = new Float32Array(SNOW.n * 3); SNOW.vel = new Float32Array(SNOW.n);
+  const pos = SNOW.sim = new Float32Array(SNOW.n * 3); SNOW.vel = new Float32Array(SNOW.n);
   for (let i = 0; i < SNOW.n; i++) { pos[i * 3] = (Math.random() - 0.5) * SNOW.box; pos[i * 3 + 1] = Math.random() * 16; pos[i * 3 + 2] = (Math.random() - 0.5) * SNOW.box; SNOW.vel[i] = 1.2 + Math.random() * 1.1; }
-  SNOW.geo = new THREE.BufferGeometry(); SNOW.geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  SNOW.pts = new THREE.Points(SNOW.geo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.09, transparent: true, opacity: 0.9, depthWrite: false }));
+  SNOW.geo = new THREE.BufferGeometry(); SNOW.geo.setAttribute('position', new THREE.BufferAttribute(pos.slice(), 3));
+  const cv = document.createElement('canvas'); cv.width = cv.height = 32; const cx = cv.getContext('2d'), gr = cx.createRadialGradient(16, 16, 0, 16, 16, 16);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.55, 'rgba(255,255,255,.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); cx.fillStyle = gr; cx.fillRect(0, 0, 32, 32);
+  SNOW.pts = new THREE.Points(SNOW.geo, new THREE.PointsMaterial({ color: 0xffffff, map: new THREE.CanvasTexture(cv), size: 0.11, transparent: true, opacity: 0.92, depthWrite: false, alphaTest: 0.03 }));
   SNOW.pts.frustumCulled = false; scene.add(SNOW.pts);
 }
 function updateSnow(dt, t) {
@@ -2158,10 +2193,13 @@ function updateSnow(dt, t) {
   SNOW.pts.visible = out;
   if (!out) return;
   SNOW.pts.position.set(rig.position.x, 0, rig.position.z);
-  const p = SNOW.geo.attributes.position.array, h = SNOW.box;
+  const p = SNOW.sim, out2 = SNOW.geo.attributes.position.array, h = SNOW.box, ox = rig.position.x, oz = rig.position.z;
   for (let i = 0; i < SNOW.n; i++) {
     const j = i * 3; p[j + 1] -= SNOW.vel[i] * dt; p[j] += Math.sin(t * 0.7 + i) * 0.25 * dt;
     if (p[j + 1] < 0) { p[j + 1] += 16; p[j] = (Math.random() - 0.5) * h; p[j + 2] = (Math.random() - 0.5) * h; }
+    let y = p[j + 1]; const wx = ox + p[j], wz = oz + p[j + 2];
+    for (const r of SNOW_ROOFS) if (y < r[4] && wx > r[0] && wx < r[1] && wz > r[2] && wz < r[3]) { y = -60; break; }
+    out2[j] = p[j]; out2[j + 1] = y; out2[j + 2] = p[j + 2];
   }
   SNOW.geo.attributes.position.needsUpdate = true;
 }
@@ -2240,6 +2278,21 @@ function buildCos(id) {
     case 'xmas': L.push(part(new THREE.ConeGeometry(0.13, 0.32, 14), '#d0202a', [0, 0.3, 0], [0, 0, -0.25])); L.push(part(new THREE.TorusGeometry(0.14, 0.045, 8, 20), '#ffffff', [0, 0.14, 0], [Math.PI / 2, 0, 0])); L.push(part(new THREE.SphereGeometry(0.05, 10, 8), '#ffffff', [-0.07, 0.44, 0])); break;
     case 'videobadge': { L.push(part(new THREE.BoxGeometry(0.17, 0.12, 0.012), '#ff1f2e', [0, -0.2, -0.24])); const sh = new THREE.Shape(); sh.moveTo(-0.03, 0.04); sh.lineTo(-0.03, -0.04); sh.lineTo(0.04, 0); L.push(part(new THREE.ShapeGeometry(sh), '#ffffff', [0, -0.2, -0.252], [0, Math.PI, 0])); break; }
     case 'tree': L.push(part(new THREE.ConeGeometry(0.06, 0.09, 12), '#1f8a3a', [0, -0.11, -0.24])); L.push(part(new THREE.ConeGeometry(0.075, 0.1, 12), '#1f8a3a', [0, -0.18, -0.24])); L.push(part(new THREE.BoxGeometry(0.02, 0.03, 0.012), '#6b4a2b', [0, -0.255, -0.24])); L.push(part(new THREE.OctahedronGeometry(0.014, 0), '#ffd23f', [0, -0.065, -0.255])); break;
+    case 'beard': { // a fluffy white beard with a moustache and sideburns
+      const W = '#f3f5f9';
+      L.push(part(new THREE.SphereGeometry(0.13, 16, 12), W, [0, -0.118, -0.098], [0.25, 0, 0], [1.05, 1.0, 0.62], 0.05));
+      L.push(part(new THREE.SphereGeometry(0.075, 12, 10), W, [0, -0.218, -0.088], [0, 0, 0], [0.9, 1.1, 0.7], 0.05));
+      for (const s of [-1, 1]) L.push(part(new THREE.SphereGeometry(0.045, 10, 8), W, [s * 0.05, -0.046, -0.158], [0, 0, s * 0.35], [1.45, 0.55, 0.6], 0.03));
+      for (const s of [-1, 1]) L.push(part(new THREE.SphereGeometry(0.07, 10, 8), W, [s * 0.105, -0.08, -0.06], [0, 0, 0], [0.7, 1.2, 0.8], 0.05));
+      break;
+    }
+    case 'belt': // a black belt with a gold buckle, a white fur hem and a white stripe down the front
+      L.push(part(new THREE.CylinderGeometry(0.245, 0.243, 0.075, 30, 1, true), '#17121a', [0, -0.42, 0]));
+      L.push(part(new THREE.BoxGeometry(0.11, 0.095, 0.02), '#ffcf3a', [0, -0.42, -0.248]));
+      L.push(part(new THREE.BoxGeometry(0.065, 0.05, 0.022), '#17121a', [0, -0.42, -0.252]));
+      L.push(part(new THREE.TorusGeometry(0.158, 0.036, 8, 26), '#f3f5f9', [0, -0.6, 0], [Math.PI / 2, 0, 0]));
+      L.push(part(new THREE.BoxGeometry(0.05, 0.29, 0.02), '#f3f5f9', [0, -0.225, -0.214], [0.2, 0, 0]));
+      break;
     case 'shades': for (const s of [-1, 1]) L.push(part(new THREE.CylinderGeometry(0.048, 0.048, 0.012, 14), '#0c0c10', [s * 0.066, 0.03, -0.17], [Math.PI / 2, 0, 0])); L.push(part(new THREE.BoxGeometry(0.05, 0.012, 0.012), '#0c0c10', [0, 0.04, -0.172])); break;
     case 'stache': for (const s of [-1, 1]) L.push(part(new THREE.SphereGeometry(0.035, 8, 6), '#3a2412', [s * 0.032, -0.045, -0.163], [0, 0, s * 0.35], [1.3, 0.45, 0.5])); break;
     case 'patch': L.push(part(new THREE.CylinderGeometry(0.05, 0.05, 0.01, 12), '#0c0c10', [0.066, 0.03, -0.17], [Math.PI / 2, 0, 0])); L.push(part(new THREE.TorusGeometry(0.172, 0.006, 4, 28), '#0c0c10', [0, 0.06, 0], [Math.PI / 2 - 0.25, 0, 0])); break;
@@ -3590,7 +3643,8 @@ function hubSpots() { // places worth a visit: [standX, standZ, lookX, lookZ]
   return SPOTS = {
     hut: [[-6.9, 0, -8.5, 0], [6.9, 0, 8.5, 0], [-1.8, 7.3, -1.8, 9], [2.5, 7.3, 2.5, 9], [0, 1, 0, 9]], // jukebox, computer, game board, monster cam, middle
     places: [[18, -20.3, 18, -19], [22.8, -23.3, 22.8, -22], [25.2, -20.3, 25.2, -19], [27.6, -17.3, 27.6, -16], [13.8, -20, 24, -20], [34.2, -20, 24, -20], // graveyard
-      [-24, 16, -21, 16], [-27.7, 16, -24, 16], [-20.3, 16, -24, 16], [20, 26, 20, 29], [20, 22.8, 20, 26], [20, 29.2, 20, 26]], // both cabins, inside and at the doors
+      [-24, 16, -21, 16], [-27.7, 16, -24, 16], [-20.3, 16, -24, 16], [20, 26, 20, 29], [20, 22.8, 20, 26], [20, 29.2, 20, 26], // both cabins, inside and at the doors
+      ...SHOP_SPOTS], // the hallway and the candy shop
     lights: LIGHT_SPOTS, // lanterns, pumpkins, mushrooms
     candy: CANDY_SPOTS.map(p => [p.x, p.z, null, null]),
   };
@@ -3778,7 +3832,7 @@ function updateBot(b, dt) {
 setTimeout(() => { try { navGrid('hub'); } catch (e) { } }, 1500);
 
 // ===== 80_ui.js =====
-// ---------- in-world UI: computer, jukebox, game board, monster cam, wrist ----------
+// ---------- in-world UI: shop, computer, jukebox, game board, monster cam, wrist ----------
 const UI = { dirty: true, hudT: 0, tvOn: null };
 function uiDirty() { UI.dirty = true; }
 const PAL = { bg: '#24133a', card: '#3a2152', card2: '#4c2a6b', ink: '#f6eedc', mute: '#bfaed1', acc: '#ff5a5f', gold: '#ffd23f', mint: '#6dffc0', sky: '#6fd3ff', pink: '#ff5fb7', lime: '#9dff5a' };
@@ -3792,6 +3846,106 @@ function btn(ctx, P, id, x, y, w, h, label, col, fn, { on = false, size = 30, in
 }
 function bgPanel(ctx, P, col = PAL.bg) { ctx.fillStyle = col; rr(ctx, 0, 0, P.cw, P.ch, 28); ctx.fill(); for (let i = 0; i < 5; i++) { ctx.fillStyle = STRIPES[i]; ctx.fillRect(28 + i * (P.cw - 56) / 5, 0, (P.cw - 56) / 5, 10); } }
 const mmss = ms => { ms = Math.max(0, ms); const s = Math.ceil(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+
+// ----- shop -----
+const shop = { tab: 'c', sel: 0, msg: '' };
+function shopItems(tab = shop.tab) {
+  if (tab === 'c') return COLORS.map((c, i) => ({ kind: 'c', i, name: c[0], price: c[2], hex: c[1], owned: profile.owned.c.includes(i), on: profile.color === i }));
+  if (tab === 'k') return COSMETICS.map((c, i) => ({ kind: 'k', i, id: c[0], name: c[1], slot: c[2], price: c[3], owned: profile.owned.k.includes(c[0]), on: profile.eq[c[2]] === c[0] }));
+  return SIZES.map((s, i) => ({ kind: 's', i, name: s[0], scale: s[1], price: s[2], owned: profile.owned.s.includes(i), on: profile.size === i }));
+}
+function drawCosIcon(ctx, id, x, y, s) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.lineWidth = 3;
+  const F = (c, f) => { ctx.fillStyle = c; ctx.beginPath(); f(); ctx.fill(); };
+  switch (id) {
+    case 'party': F('#ff5fb7', () => { ctx.moveTo(-14, 16); ctx.lineTo(0, -20); ctx.lineTo(14, 16); }); F('#ffd23f', () => ctx.arc(0, -21, 5, 0, TAU)); break;
+    case 'witch': F('#24123a', () => { ctx.moveTo(-12, 10); ctx.lineTo(4, -22); ctx.lineTo(12, 10); }); F('#24123a', () => ctx.ellipse(0, 11, 22, 5, 0, 0, TAU)); F('#9dff5a', () => ctx.rect(-11, 4, 22, 4)); break;
+    case 'top': F('#15131a', () => ctx.rect(-10, -16, 20, 26)); F('#15131a', () => ctx.ellipse(0, 11, 19, 4, 0, 0, TAU)); F('#c8102e', () => ctx.rect(-10, 2, 20, 5)); break;
+    case 'crown': F('#ffcf3a', () => { ctx.moveTo(-16, 12); ctx.lineTo(-16, -8); ctx.lineTo(-8, 2); ctx.lineTo(0, -12); ctx.lineTo(8, 2); ctx.lineTo(16, -8); ctx.lineTo(16, 12); }); break;
+    case 'halo': ctx.strokeStyle = '#fff3a0'; ctx.lineWidth = 5; ctx.beginPath(); ctx.ellipse(0, 0, 18, 7, 0, 0, TAU); ctx.stroke(); break;
+    case 'horns': for (const s2 of [-1, 1]) F('#c8102e', () => { ctx.moveTo(s2 * 6, 10); ctx.lineTo(s2 * 16, -16); ctx.lineTo(s2 * 16, 10); }); break;
+    case 'bunny': for (const s2 of [-1, 1]) { F('#f4eef6', () => ctx.ellipse(s2 * 7, -2, 5, 18, s2 * 0.15, 0, TAU)); F('#ffb3d1', () => ctx.ellipse(s2 * 7, -2, 2, 12, s2 * 0.15, 0, TAU)); } break;
+    case 'prop': F('#6fd3ff', () => { ctx.arc(0, 10, 16, Math.PI, 0); }); ctx.fillStyle = '#ff5fb7'; ctx.fillRect(-16, -8, 32, 4); ctx.fillStyle = '#ffd23f'; ctx.fillRect(-2, -8, 4, 10); break;
+    case 'pumpkin': F('#e8670f', () => ctx.ellipse(0, 2, 18, 15, 0, 0, TAU)); F('#ffe36b', () => { ctx.moveTo(-9, -2); ctx.lineTo(-4, -8); ctx.lineTo(-1, -2); ctx.moveTo(1, -2); ctx.lineTo(4, -8); ctx.lineTo(9, -2); }); ctx.fillStyle = '#ffe36b'; ctx.fillRect(-8, 5, 16, 4); break;
+    case 'xmas': F('#d0202a', () => { ctx.moveTo(-14, 10); ctx.lineTo(4, -20); ctx.lineTo(14, 10); }); F('#ffffff', () => ctx.ellipse(0, 11, 17, 5, 0, 0, TAU)); F('#ffffff', () => ctx.arc(5, -21, 5, 0, TAU)); break;
+    case 'videobadge': F('#ff1f2e', () => rr(ctx, -18, -13, 36, 26, 7)); F('#ffffff', () => { ctx.moveTo(-5, -6); ctx.lineTo(7, 0); ctx.lineTo(-5, 6); }); break;
+    case 'tree': F('#1f8a3a', () => { ctx.moveTo(-13, 4); ctx.lineTo(0, -18); ctx.lineTo(13, 4); ctx.lineTo(18, 16); ctx.lineTo(-18, 16); }); F('#ffd23f', () => ctx.arc(0, -20, 4, 0, TAU)); break;
+    case 'beard': F('#f3f5f9', () => { ctx.ellipse(0, 7, 15, 15, 0, 0, TAU); }); F('#f3f5f9', () => { ctx.ellipse(-8, -6, 9, 5, 0.3, 0, TAU); ctx.ellipse(8, -6, 9, 5, -0.3, 0, TAU); }); F('#c9ced8', () => ctx.ellipse(0, -2, 4, 2.5, 0, 0, TAU)); break;
+    case 'belt': ctx.fillStyle = '#17121a'; ctx.fillRect(-21, -6, 42, 12); ctx.strokeStyle = '#ffcf3a'; ctx.lineWidth = 4; ctx.strokeRect(-7, -8, 14, 16); break;
+    case 'shades': F('#0c0c10', () => { ctx.arc(-8, 0, 7, 0, TAU); ctx.arc(8, 0, 7, 0, TAU); }); ctx.fillStyle = '#0c0c10'; ctx.fillRect(-3, -2, 6, 3); break;
+    case 'stache': F('#3a2412', () => { ctx.ellipse(-7, 0, 9, 4, 0.35, 0, TAU); ctx.ellipse(7, 0, 9, 4, -0.35, 0, TAU); }); break;
+    case 'patch': ctx.strokeStyle = '#0c0c10'; ctx.beginPath(); ctx.moveTo(-18, -10); ctx.lineTo(18, 6); ctx.stroke(); F('#0c0c10', () => ctx.arc(6, 2, 8, 0, TAU)); break;
+    case 'nose': F('#ff2a3a', () => ctx.arc(0, 0, 10, 0, TAU)); break;
+    case 'cape': F('#c8102e', () => { ctx.moveTo(-8, -14); ctx.lineTo(8, -14); ctx.lineTo(16, 16); ctx.lineTo(-16, 16); }); break;
+    case 'wings': for (const s2 of [-1, 1]) F('#5b3a8a', () => { ctx.moveTo(0, 0); ctx.lineTo(s2 * 20, -12); ctx.lineTo(s2 * 17, 2); ctx.lineTo(s2 * 12, 0); ctx.lineTo(s2 * 8, 6); ctx.lineTo(s2 * 4, 2); }); break;
+    case 'pack': ctx.fillStyle = '#3f7a3a'; rr(ctx, -12, -14, 24, 28, 6); ctx.fill(); ctx.fillStyle = '#ffd23f'; ctx.fillRect(-9, -2, 18, 5); break;
+    case 'balloon': ctx.strokeStyle = '#ddd'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, 6); ctx.lineTo(2, 18); ctx.stroke(); F('#f2f6ff', () => ctx.ellipse(0, -6, 11, 13, 0, 0, TAU)); F('#14101c', () => { ctx.arc(-4, -8, 2, 0, TAU); ctx.arc(4, -8, 2, 0, TAU); }); break;
+  }
+  ctx.restore();
+}
+function shopAction() {
+  const it = shopItems()[shop.sel]; if (!it) return;
+  if (!it.owned) {
+    if (profile.candy < it.price) { shop.msg = 'Need ' + (it.price - profile.candy) + ' more candy'; sfx.deny(); uiDirty(); return; }
+    profile.candy -= it.price;
+    if (it.kind === 'c') { profile.owned.c.push(it.i); profile.color = it.i; }
+    else if (it.kind === 'k') { profile.owned.k.push(it.id); profile.eq[it.slot] = it.id; }
+    else { profile.owned.s.push(it.i); profile.size = it.i; }
+    shop.msg = 'Bought ' + it.name + '!'; sfx.buy();
+  } else {
+    if (it.kind === 'c') profile.color = it.i;
+    else if (it.kind === 'k') profile.eq[it.slot] = it.on ? '' : it.id;
+    else profile.size = it.i;
+    shop.msg = '';
+  }
+  profileChanged(); uiDirty();
+}
+UI.shop = new Panel(2.0, 1.25, 1024, 640, (ctx, P) => {
+  bgPanel(ctx, P);
+  ctx.fillStyle = PAL.card; rr(ctx, 24, 26, 300, 66, 18); ctx.fill();
+  ctx.fillStyle = PAL.gold; ctx.beginPath(); ctx.arc(62, 59, 17, 0, TAU); ctx.fill(); ctx.fillStyle = PAL.pink; ctx.fillRect(41, 55, 8, 8); ctx.fillRect(75, 55, 8, 8);
+  ctx.fillStyle = PAL.ink; fitText(ctx, profile.candy + ' candy', 190, 60, 200, 34, 800, FONT_UI);
+  [['c', 'COLORS', PAL.pink], ['k', 'HATS & MORE', PAL.mint], ['s', 'SIZES', PAL.gold]].forEach(([t, label, col], i) => btn(ctx, P, 'tab' + t, 344 + i * 224, 26, 212, 66, label, col, () => { shop.tab = t; shop.sel = 0; shop.msg = ''; uiDirty(); }, { on: shop.tab === t, dim: shop.tab !== t, size: 28 }));
+  const items = shopItems(), cw = 116, ch = 94;
+  items.forEach((it, k) => {
+    const x = 28 + (k % 5) * (cw + 8), y = 112 + Math.floor(k / 5) * (ch + 8), sel = k === shop.sel, fl = P.isFlash('it' + k);
+    ctx.fillStyle = fl ? '#ffffff' : sel ? PAL.card2 : PAL.card; rr(ctx, x, y, cw, ch, 14); ctx.fill();
+    if (sel) { ctx.lineWidth = 5; ctx.strokeStyle = '#fff'; rr(ctx, x + 2.5, y + 2.5, cw - 5, ch - 5, 12); ctx.stroke(); }
+    if (it.kind === 'c') { ctx.fillStyle = it.hex; ctx.beginPath(); ctx.arc(x + cw / 2, y + 36, 24, 0, TAU); ctx.fill(); if (COLORS[it.i][3]) { ctx.strokeStyle = it.hex; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x + cw / 2, y + 36, 31, 0, TAU); ctx.stroke(); } }
+    else if (it.kind === 'k') drawCosIcon(ctx, it.id, x + cw / 2, y + 38, 1.15);
+    else { ctx.fillStyle = PAL.ink; const s = it.scale; ctx.beginPath(); ctx.arc(x + cw / 2, y + 52 - 26 * s, 9 * s, 0, TAU); ctx.fill(); rr(ctx, x + cw / 2 - 10 * s, y + 52 - 16 * s, 20 * s, 24 * s, 8 * s); ctx.fill(); }
+    ctx.fillStyle = PAL.ink; fitText(ctx, it.name, x + cw / 2, y + 74, cw - 12, 19, 600);
+    ctx.fillStyle = it.on ? PAL.lime : it.owned ? PAL.mute : PAL.gold; ctx.textAlign = 'right'; ctx.font = '800 16px ' + FONT_UI;
+    ctx.fillText(it.on ? 'ON' : it.owned ? 'OWNED' : String(it.price), x + cw - 8, y + 14);
+    P.cell('it' + k, x, y, cw, ch, () => { shop.sel = k; shop.msg = ''; uiDirty(); });
+  });
+  const it = items[shop.sel];
+  ctx.fillStyle = PAL.card; rr(ctx, 660, 112, 340, 504, 20); ctx.fill();
+  if (it) {
+    ctx.fillStyle = PAL.ink; fitText(ctx, it.name, 830, 160, 300, 40);
+    ctx.fillStyle = PAL.mute; fitText(ctx, it.kind === 'c' ? (COLORS[it.i][3] ? 'Glowing color' : 'Body color') : it.kind === 'k' ? { hat: 'Head', face: 'Face', back: 'Back', badge: 'Chest' }[it.slot] + ' item' : 'Player size ' + it.scale + 'x', 830, 205, 300, 24, 600);
+    ctx.fillStyle = it.owned ? PAL.lime : PAL.gold; fitText(ctx, it.on ? 'Wearing it' : it.owned ? 'You own this' : it.price + ' candy', 830, 255, 300, 30);
+    if (shop.msg) { ctx.fillStyle = shop.msg.startsWith('Need') ? PAL.acc : PAL.lime; fitText(ctx, shop.msg, 830, 305, 310, 24, 600); }
+    const label = !it.owned ? 'BUY' : it.kind === 'k' ? (it.on ? 'TAKE OFF' : 'WEAR') : it.on ? 'WEARING' : 'USE';
+    btn(ctx, P, 'buy', 690, 420, 280, 96, label, !it.owned ? PAL.pink : PAL.mint, shopAction, { size: 40 });
+    ctx.fillStyle = PAL.mute; fitText(ctx, 'Preview on the mannequin', 830, 570, 300, 21, 600);
+  }
+});
+place(UI.shop.mesh, SHOP.catalog.x, DECK_Y + 1.58, SHOP.catalog.z);
+const mannequin = new Avatar(); mannequin.setTag('', ''); mannequin.tag.visible = false;
+function updateMannequin(t, dt) {
+  const P = SHOP.preview;
+  mannequin.setVisible(SHOP_NEAR); if (!SHOP_NEAR) return;
+  const it = shopItems()[shop.sel];
+  mannequin.setForm(-1);
+  let color = profile.color, eq = { ...profile.eq }, size = (SIZES[profile.size] || SIZES[2])[1];
+  if (it) { if (it.kind === 'c') color = it.i; else if (it.kind === 'k') eq[it.slot] = it.id; else size = it.scale; }
+  mannequin.setColor(color); for (const s of ['hat', 'face', 'back', 'badge']) mannequin.setCos(s, eq[s]); mannequin.setScale(size);
+  const base = DECK_Y + 0.32, hy = base + 1.35 * size, yaw = t * 0.6;
+  _q1.setFromEuler(_e1.set(0, yaw, 0));
+  _v1.set(P.x, hy, P.z); _v2.set(P.x + Math.cos(yaw) * -0.3 * size, hy - 0.6 * size, P.z + Math.sin(yaw) * 0.3 * size); _v3.set(P.x + Math.cos(yaw) * 0.3 * size, hy - 0.6 * size, P.z - Math.sin(yaw) * 0.3 * size);
+  mannequin.pose(_v1, _q1, _v2, _v3, base, dt, t);
+}
 
 // ----- computer -----
 const comp = { tab: 0, buf: '', msg: '' };
@@ -3840,7 +3994,7 @@ UI.screen = new Panel(0.8, 0.6, 512, 384, (ctx, P) => {
     if (voiceAvailable()) L.push(['VOICE: ' + (voice.on ? (voice.muted ? 'ON, MIC MUTED' : 'ON, MIC LIVE') : 'OFF'), '#ffd23f'], ['OPT1 TURN ON   OPT2 OFF'], ['OPT3 MUTE / UNMUTE MIC'], ['OPT4 VOLUME ' + S.voice + '/9'], ['PLAYERS NEAR YOU HEAR YOU'], ['VR: LEFT TRIGGER MUTES']);
     else L.push(['VOICE: NOT AVAILABLE HERE', '#ffd23f'], ['CLAUDE.AI BLOCKS MICROPHONES'], ['YOUR OWN COPY OF THE GAME'], ['ON A WEBSITE HAS VOICE'], ['QUICK CHAT: YOUR WRIST'], ['OR KEYS 1-6']);
   }
-  else L.push(['GAME BOARD: MODE + START', '#ffd23f'], ['ELEVATORS: FACILITY, SANDBOX'], ['SANDBOX: GRIP GRABS DUMMIES'], ['WRIST: QUICK CHAT, MIC'], ['HOLD Y / PRESS R: HUT'], ['B / Q: FLASHLIGHT OR POWER']);
+  else L.push(['GAME BOARD: MODE + START', '#ffd23f'], ['ELEVATORS: FACILITY, SANDBOX'], ['SANDBOX: GRIP GRABS DUMMIES'], ['SHOP: DOWN THE HALLWAY'], ['WRIST: QUICK CHAT, MIC'], ['HOLD Y / PRESS R: HUT'], ['B / Q: FLASHLIGHT OR POWER']);
   if (comp.msg) L.push([comp.msg, '#ff8a8e']);
   ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   L.forEach(([s, c], i) => { ctx.fillStyle = c || '#9dfcff'; ctx.font = `400 ${i === 0 ? 34 : 29}px ${FONT_TERM}`; ctx.fillText(s, 18, 62 + i * 42); });
@@ -3874,7 +4028,7 @@ UI.juke = new Panel(0.9, 0.9, 512, 512, (ctx, P) => {
 place(UI.juke.mesh, -8.03, DECK_Y + 1.5, 0, Math.PI / 2);
 
 // ----- game board -----
-const MODE_INFO = ['Hang out, play music and roam the woods.', 'One monster. Each survivor it tags becomes a monster too. 3 minutes.', 'Vote a map, one player hunts the rest for 2 minutes. Sonar ping every 45 s.', 'Cross the flooded hall on sinking crates. Splash and the Gulper comes. 7 rounds.'];
+const MODE_INFO = ['Hang out, shop, play music and roam the woods.', 'One monster. Each survivor it tags becomes a monster too. 3 minutes.', 'Vote a map, one player hunts the rest for 2 minutes. Sonar ping every 45 s.', 'Cross the flooded hall on sinking crates. Splash and the Gulper comes. 7 rounds.'];
 UI.board = new Panel(2.24, 1.4, 1024, 640, (ctx, P) => {
   bgPanel(ctx, P);
   const g = G.g || freshG(), hn = hostNow(), peers = netPeers();
@@ -3971,7 +4125,7 @@ function updateUI(dt, t) {
   const live = g && g.ph !== 'i';
   if (UI.dirty || (live && UI.hudT <= 0)) {
     UI.hudT = 1; UI.dirty = false;
-    UI.board.dirty = UI.screen.dirty = UI.juke.dirty = UI.wrist.dirty = true;
+    UI.board.dirty = UI.screen.dirty = UI.juke.dirty = UI.shop.dirty = UI.wrist.dirty = true; for (const p of SHOP_PANELS) p.dirty = true;
     const [a, b, c] = statusLines();
     $('#info').innerHTML = ''; for (const [s, w] of [[a, 1], [b, 0], [c, 0]]) { const d = document.createElement('div'); if (w) { const bb = document.createElement('b'); bb.textContent = s; d.appendChild(bb); } else d.textContent = s; $('#info').appendChild(d); }
     $('#candy').textContent = profile.candy + ' candy';
@@ -4008,7 +4162,7 @@ function beginPlay() {
   $('#title').classList.add('hide'); $('#hud').classList.add('on');
   $('#touch').classList.toggle('on', IS_TOUCH && !renderer.xr.isPresenting);
   $('#cross').style.display = IS_TOUCH ? 'none' : 'block';
-  if (first) { teleportTo(SPAWN.hub[0], 0); toast('Welcome to Duskhollow\nGame board behind you', '#ffd23f', 4200); }
+  if (first) { teleportTo(SPAWN.hub[0], 0); toast('Welcome to Duskhollow\nShop ahead · game board behind you', '#ffd23f', 4200); }
   publishLook(); uiDirty();
   if (!IS_TOUCH && !renderer.xr.isPresenting) { try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => { }); } catch (e) { } }
 }
@@ -4083,8 +4237,446 @@ for (const ev of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev, ()
 })();
 if (IS_TOUCH) setupTouch();
 
+// ===== 85_shop.js =====
+// ---------- the candy shop: a grey hallway from the hut to a walk-in Christmas shop ----------
+// Laid out by SHOP in 30_world.js. The main hall has a Santa set on a snowy stage, a golden set on a pile of candy,
+// a Christmas tree with presents, string lights, wreaths and a red snowflake carpet. The back room holds the full
+// catalog and its preview mannequin. Inside, the light brightens and the fog thins (SHOP_IN, used by applyZoneLook).
+let SHOP_IN = 0;
+const SHOP_PANELS = [], SHOP_SPIN = [], SHOP_AV = [];
+const colorIdx = name => Math.max(0, COLORS.findIndex(c => c[0] === name));
+const SHOP_SETS = [
+  { name: 'SANTA SET', items: [['c', colorIdx('Blood Moon')], ['k', 'xmas'], ['k', 'beard'], ['k', 'belt']], msg: '' },
+  { name: 'GOLDEN SET', items: [['c', colorIdx('Gold')], ['k', 'crown']], msg: '' },
+];
+const bundleOwned = ([k, v]) => profile.owned[k].includes(v);
+const bundleOn = ([k, v]) => k === 'c' ? profile.color === v : profile.eq[COS_BY_ID[v][2]] === v;
+const bundleName = ([k, v]) => k === 'c' ? COLORS[v][0] + ' colour' : COS_BY_ID[v][1];
+const bundlePrice = ([k, v]) => k === 'c' ? COLORS[v][2] : COS_BY_ID[v][3];
+const bundleCost = S => S.items.reduce((a, it) => a + (bundleOwned(it) ? 0 : bundlePrice(it)), 0);
+function bundleBuy(S) { // buys whatever part of the set you don't own yet, then puts the whole set on
+  const cost = bundleCost(S);
+  if (cost > profile.candy) { S.msg = 'Need ' + (cost - profile.candy) + ' more candy'; sfx.deny(); }
+  else {
+    if (cost) { profile.candy -= cost; for (const it of S.items) if (!bundleOwned(it)) profile.owned[it[0]].push(it[1]); S.msg = 'Bought! You are wearing it now'; sfx.buy(); }
+    else S.msg = '';
+    for (const [k, v] of S.items) { if (k === 'c') profile.color = v; else profile.eq[COS_BY_ID[v][2]] = v; }
+    profileChanged();
+  }
+  clearTimeout(S.tm); S.tm = setTimeout(() => { S.msg = ''; uiDirty(); }, 3500);
+  uiDirty();
+}
+function bundleSign(S) {
+  const P = new Panel(1.0, 0.72, 500, 360, (ctx, P) => {
+    ctx.fillStyle = '#0f1014'; rr(ctx, 0, 0, P.cw, P.ch, 22); ctx.fill();
+    ctx.lineWidth = 5; ctx.strokeStyle = '#ffd23f'; rr(ctx, 9, 9, P.cw - 18, P.ch - 18, 16); ctx.stroke();
+    ctx.fillStyle = '#ffd23f'; fitText(ctx, S.name, P.cw / 2, 50, P.cw - 80, 44, 900);
+    S.items.forEach((it, i) => {
+      const own = bundleOwned(it), y = 100 + i * 31;
+      ctx.fillStyle = PAL.ink; fitText(ctx, bundleName(it), 42, y, 300, 23, 600, FONT_UI, 'left');
+      ctx.fillStyle = own ? PAL.lime : PAL.gold; fitText(ctx, own ? 'OWNED' : String(bundlePrice(it)), P.cw - 42, y, 130, 23, 800, FONT_UI, 'right');
+    });
+    const cost = bundleCost(S), wearing = S.items.every(bundleOn);
+    if (S.msg) { ctx.fillStyle = S.msg.startsWith('Need') ? PAL.acc : PAL.lime; fitText(ctx, S.msg, P.cw / 2, 238, P.cw - 60, 22, 700); }
+    btn(ctx, P, 'go', 46, 262, P.cw - 92, 72, cost ? 'BUY ALL · ' + cost + ' CANDY' : wearing ? 'WEARING IT' : 'WEAR THE SET', cost ? PAL.pink : PAL.mint, () => bundleBuy(S), { size: 32 });
+  }, { zone: 'hub' });
+  SHOP_PANELS.push(P);
+  return P;
+}
+function glowSign(text, w, h, col, bg = null, core = '#e8fbff') { // letters that glow, on a board or straight on the wall
+  const P = new Panel(w, h, Math.round(w * 170), Math.round(h * 170), (ctx, P) => {
+    ctx.clearRect(0, 0, P.cw, P.ch);
+    if (bg) { ctx.fillStyle = bg; rr(ctx, 0, 0, P.cw, P.ch, P.ch * 0.14); ctx.fill(); }
+    ctx.save(); ctx.shadowColor = col; ctx.shadowBlur = P.ch * 0.18; ctx.fillStyle = col;
+    fitText(ctx, text, P.cw / 2, P.ch / 2 + 3, P.cw * 0.9, P.ch * 0.7, 900);
+    ctx.shadowBlur = P.ch * 0.06; ctx.fillStyle = core;
+    fitText(ctx, text, P.cw / 2, P.ch / 2 + 3, P.cw * 0.9, P.ch * 0.7, 900);
+    ctx.restore();
+  }, { interactive: false, zone: 'hub' });
+  if (!bg) { P.mesh.material.transparent = true; P.mesh.material.depthWrite = false; }
+  return P;
+}
+function labelSign(text, w, h) {
+  return new Panel(w, h, Math.round(w * 420), Math.round(h * 420), (ctx, P) => {
+    ctx.fillStyle = '#111216'; rr(ctx, 0, 0, P.cw, P.ch, P.ch * 0.2); ctx.fill();
+    ctx.fillStyle = '#ffd23f'; fitText(ctx, text, P.cw / 2, P.ch / 2 + 2, P.cw * 0.9, P.ch * 0.6, 800);
+  }, { interactive: false, zone: 'hub' });
+}
+
+const SHOP_DETAIL = []; // indoor decorations, signs and cases: drawn only when you are in the shop or at its door (see updateShop)
+let SHOP_NEAR = false;
+(function buildShop() {
+  const Z = ZONES.hub, F = DECK_Y, X = SHOP.X, H = SHOP.hall, M = SHOP.main, B = SHOP.back, T = M.t;
+  const LB = [], LD = [], GB = [], GD = []; // base and detail geometry, lit and glowing
+  const C = { lo: '#5b6067', hi: '#8e939b', trim: '#2b2f34', ceil: '#70757c', grout: '#5a5e65', tile: '#b6bac1', snow: '#f1f5fa', led: '#49c2ff' };
+  const LOW = 1.45, _c = new THREE.Color(), R = mulberry(2412);
+  const shade = (hex, k) => '#' + _c.set(hex).multiplyScalar(k).getHexString();
+  const box = (list, x0, x1, y0, y1, z0, z1, col, jit = 0) => list.push(part(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), col, [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], [0, 0, 0], [1, 1, 1], jit));
+  const _q = new THREE.Quaternion(), _eu = new THREE.Euler(), _yA = new THREE.Vector3(0, 1, 0), _d = new THREE.Vector3();
+  const rod = (list, p, q, r, col) => { // a thin three-sided wire from p to q
+    _d.set(q[0] - p[0], q[1] - p[1], q[2] - p[2]); const len = _d.length(); _d.normalize();
+    _q.setFromUnitVectors(_yA, _d); _eu.setFromQuaternion(_q);
+    list.push(part(new THREE.CylinderGeometry(r, r, len, 3, 1, true), col, [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2], [_eu.x, _eu.y, _eu.z]));
+  };
+  const local = (list, parts, x, y, z, ry) => { const g = mergeGeos(parts); xf(g, [x, y, z], [0, ry, 0]); list.push(g); };
+
+  // ---- walls: two-tone grey precast panels; inside faces get a trim line, skirting, panel seams and a blue LED strip ----
+  // alongX: the wall runs along x and c0..c1 is its z thickness (else it runs along z and c0..c1 is x); s: the side facing the room
+  function faceDecor(alongX, c0, c1, s, segs, h) {
+    const bx = (r0, r1, y0, y1, d, col) => { const [k0, k1] = s > 0 ? [c1, c1 + d] : [c0 - d, c0]; alongX ? box(LB, r0, r1, y0, y1, k0, k1, col) : box(LB, k0, k1, y0, y1, r0, r1, col); };
+    const plate = (list, r0, r1, y0, y1, d, col) => { // a flat strip on the face: two triangles
+      const c = s > 0 ? c1 + d : c0 - d, ry = alongX ? (s > 0 ? 0 : Math.PI) : (s > 0 ? Math.PI / 2 : -Math.PI / 2);
+      list.push(part(new THREE.PlaneGeometry(r1 - r0, y1 - y0), col, [alongX ? (r0 + r1) / 2 : c, (y0 + y1) / 2, alongX ? c : (r0 + r1) / 2], [0, ry, 0]));
+    };
+    for (const [r0, r1] of segs) {
+      bx(r0, r1, F + LOW - 0.035, F + LOW + 0.035, 0.025, C.trim); bx(r0, r1, F, F + 0.12, 0.03, C.trim);
+      const n = Math.max(1, Math.round((r1 - r0) / 2.6)), w = (r1 - r0) / n;
+      for (let i = 1; i < n; i++) { const q = r0 + i * w; plate(LB, q - 0.012, q + 0.012, F + LOW + 0.035, F + h, 0.006, C.trim); }
+      for (let q = r0 + 0.16; q + 0.42 <= r1 - 0.12; q += 0.58) plate(GB, q, q + 0.42, F + LOW + 0.12, F + LOW + 0.16, 0.012, C.led);
+    }
+  }
+  function wallRun(alongX, c0, c1, a, b, h, doors, inDir) {
+    const segs = []; let p = a;
+    for (const d of [...doors].sort((u, v) => u[0] - v[0])) { if (d[0] > p) segs.push([p, d[0]]); p = Math.max(p, d[1]); }
+    if (p < b - 1e-6) segs.push([p, b]);
+    const bx = (r0, r1, y0, y1, k0, k1, col) => alongX ? box(LB, r0, r1, y0, y1, k0, k1, col) : box(LB, k0, k1, y0, y1, r0, r1, col);
+    for (const [r0, r1] of segs) {
+      if (alongX) addBox(r0, r1, 0, F + h, c0, c1, 'shop'); else addBox(c0, c1, 0, F + h, r0, r1, 'shop');
+      const n = Math.max(1, Math.round((r1 - r0) / 2.6)), w = (r1 - r0) / n;
+      for (let i = 0; i < n; i++) {
+        const s0 = r0 + i * w, k = 0.95 + (((Math.round(s0 * 3.7) % 4) + 4) % 4) * 0.025;
+        bx(s0, s0 + w, 0, F + LOW, c0, c1, shade(C.lo, k)); bx(s0, s0 + w, F + LOW, F + h, c0, c1, shade(C.hi, k));
+      }
+    }
+    faceDecor(alongX, c0, c1, inDir, segs, h);
+    for (const [d0, d1, dh] of doors) {
+      bx(d0, d1, F + dh, F + h, c0, c1, shade(C.hi, 0.97));
+      for (const s of [-1, 1]) { const [k0, k1] = s > 0 ? [c1, c1 + 0.04] : [c0 - 0.04, c0]; bx(d0 - 0.09, d1 + 0.09, F + dh - 0.05, F + dh + 0.09, k0, k1, C.trim); }
+    }
+  }
+  wallRun(true, M.z1, M.z1 + T, M.x0 - T, M.x1 + T, M.h, [[H.x0, H.x1, H.h]], -1);                            // south: opens onto the hallway
+  wallRun(true, M.z0 - T, M.z0, M.x0 - T, M.x1 + T, M.h, [[SHOP.backDoor[0], SHOP.backDoor[1], 3.4]], 1);       // north: door to the back room
+  faceDecor(true, M.z0 - T, M.z0, -1, [[B.x0, SHOP.backDoor[0]], [SHOP.backDoor[1], B.x1]], B.h);                 // ...and its back-room side
+  wallRun(false, M.x0 - T, M.x0, M.z0, M.z1, M.h, [], 1);                                                       // west
+  wallRun(false, M.x1, M.x1 + T, M.z0, M.z1, M.h, [[SHOP.eastDoor[0], SHOP.eastDoor[1], 3.0]], -1);             // east: door out to the woods
+  wallRun(false, H.x0 - H.t, H.x0, H.z0, H.z1, H.h, [], 1);                                                     // hallway
+  wallRun(false, H.x1, H.x1 + H.t, H.z0, H.z1, H.h, [], -1);
+  wallRun(true, B.z0 - B.t, B.z0, B.x0 - B.t, B.x1 + B.t, B.h, [], 1);                                          // back room
+  wallRun(false, B.x0 - B.t, B.x0, B.z0, B.z1, B.h, [], 1);
+  wallRun(false, B.x1, B.x1 + B.t, B.z0, B.z1, B.h, [], -1);
+  // the hallway's mouth at the hut: a header beam with the shop's sign
+  box(LB, H.x0 - H.t, H.x1 + H.t, F + 3.0, F + H.h, H.z1 - 0.16, H.z1, shade(C.hi, 0.97));
+  box(LB, H.x0 - H.t - 0.02, H.x1 + H.t + 0.02, F + 2.95, F + 3.02, H.z1 - 0.18, H.z1 + 0.02, C.trim);
+  place(sign('CANDY SHOP', 2.6, 0.4, '#6fd3ff', '#06202a', 'hub').mesh, X, F + 3.3, H.z1 + 0.012);
+
+  // ---- floors: dark slabs under pale tiles (the gaps read as grout) ----
+  const slab = (x0, x1, z0, z1) => { box(LB, x0, x1, 0, F, z0, z1, C.grout); addBox(x0, x1, -0.3, F, z0, z1, 'shopfloor'); };
+  slab(H.x0 - H.t, H.x1 + H.t, H.z0, H.z1); slab(M.x0 - T, M.x1 + T, M.z0 - T, M.z1 + T); slab(B.x0 - B.t, B.x1 + B.t, B.z0 - B.t, B.z1);
+  function tiles(x0, x1, z0, z1, size) {
+    const nx = Math.max(1, Math.round((x1 - x0) / size)), nz = Math.max(1, Math.round((z1 - z0) / size)), sx = (x1 - x0) / nx, sz = (z1 - z0) / nz;
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) LB.push(part(new THREE.PlaneGeometry(sx - 0.035, sz - 0.035), shade(C.tile, 0.95 + ((i * 7 + j * 13) % 5) * 0.022), [x0 + (i + 0.5) * sx, F + 0.006, z0 + (j + 0.5) * sz], [-Math.PI / 2, 0, 0]));
+  }
+  tiles(H.x0, H.x1, H.z0, H.z1, 1.6); tiles(M.x0, M.x1, M.z0, M.z1, 2); tiles(B.x0, B.x1, B.z0, B.z1, 2);
+  tiles(H.x0, H.x1, M.z1, M.z1 + T, 3.2); tiles(SHOP.backDoor[0], SHOP.backDoor[1], M.z0 - T, M.z0, 4); tiles(M.x1, M.x1 + T, SHOP.eastDoor[0], SHOP.eastDoor[1], 2.4);
+
+  // ---- ceilings and snowy flat roofs, with icicles and coloured lights along the eaves ----
+  const roof = (x0, x1, z0, z1, y) => { box(LB, x0, x1, y, y + 0.3, z0, z1, C.ceil); box(LB, x0 + 0.04, x1 - 0.04, y + 0.3, y + 0.38, z0 + 0.04, z1 - 0.04, C.snow); };
+  roof(H.x0 - H.t, H.x1 + H.t, H.z0, H.z1, F + H.h); roof(M.x0 - T, M.x1 + T, M.z0 - T, M.z1 + T, F + M.h); roof(B.x0 - B.t, B.x1 + B.t, B.z0 - B.t, B.z1, F + B.h);
+  const BULB = ['#ff3344', '#33e06a', '#3d7bff', '#ffa133', '#b44dff', '#ffe14a']; let bulbN = 0;
+  function lights(pts, sag, step, base) { // coloured bulbs on a wire that sags between attach points
+    const W = base ? LB : LD, G2 = base ? GB : GD;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i], b = pts[i + 1], len = Math.hypot(b[0] - a[0], b[2] - a[2]), n = Math.max(3, Math.round(len / 0.8));
+      const at = u => [lerp(a[0], b[0], u), lerp(a[1], b[1], u) - sag * Math.sin(Math.PI * u), lerp(a[2], b[2], u)];
+      let prev = a; for (let k = 1; k <= n; k++) { const p = at(k / n); rod(W, prev, p, 0.014, '#15171a'); prev = p; }
+      const m = Math.max(1, Math.round(len / step));
+      for (let k = 0; k < m; k++) { const [x, y, z] = at((k + 0.5) / m); G2.push(part(new THREE.OctahedronGeometry(0.036, 0), BULB[bulbN++ % BULB.length], [x, y - 0.06, z], [0, k, 0], [0.85, 1.5, 0.85])); }
+    }
+  }
+  const line = (x0, z0, x1, z1, y, span) => { const n = Math.max(1, Math.round(Math.hypot(x1 - x0, z1 - z0) / span)), out = []; for (let i = 0; i <= n; i++) out.push([lerp(x0, x1, i / n), y, lerp(z0, z1, i / n)]); return out; };
+  const ring = (x0, x1, z0, z1, y, sag, span, step, base, sides = 'nesw') => {
+    if (sides.includes('s')) lights(line(x0, z1, x1, z1, y, span), sag, step, base); if (sides.includes('n')) lights(line(x0, z0, x1, z0, y, span), sag, step, base);
+    if (sides.includes('w')) lights(line(x0, z0, x0, z1, y, span), sag, step, base); if (sides.includes('e')) lights(line(x1, z0, x1, z1, y, span), sag, step, base);
+  };
+  function icicles(x0, z0, x1, z1, y) {
+    const n = Math.round(Math.hypot(x1 - x0, z1 - z0) / 0.5);
+    for (let i = 0; i <= n; i++) { const u = i / n, len = 0.14 + R() * 0.3; LB.push(part(new THREE.ConeGeometry(0.03 + R() * 0.02, len, 3), '#d6efff', [lerp(x0, x1, u), y - len / 2, lerp(z0, z1, u)], [Math.PI, u * 9, 0])); }
+  }
+  { // outside: the main hall, the hallway and the back room glow with lights at night
+    const o = 0.12, e = 0.05, ym = F + M.h + 0.2;
+    ring(M.x0 - T - o, M.x1 + T + o, M.z0 - T - o, M.z1 + T + o, ym, 0.22, 2.2, 0.65, true);
+    const ix0 = M.x0 - T - e, ix1 = M.x1 + T + e, iz0 = M.z0 - T - e, iz1 = M.z1 + T + e;
+    icicles(ix0, iz1, ix1, iz1, F + M.h); icicles(ix0, iz0, ix1, iz0, F + M.h); icicles(ix0, iz0, ix0, iz1, F + M.h); icicles(ix1, iz0, ix1, iz1, F + M.h);
+    const hx0 = H.x0 - H.t - o, hx1 = H.x1 + H.t + o, yh = F + H.h + 0.2;
+    lights(line(hx0, H.z1, hx0, H.z0 + 0.05, yh, 2.2), 0.18, 0.65, true); lights(line(hx1, H.z1, hx1, H.z0 + 0.05, yh, 2.2), 0.18, 0.65, true); lights(line(hx0, H.z1 + o, hx1, H.z1 + o, yh, 2.0), 0.12, 0.55, true);
+    icicles(H.x0 - H.t - e, H.z1, H.x0 - H.t - e, H.z0, F + H.h); icicles(H.x1 + H.t + e, H.z1, H.x1 + H.t + e, H.z0, F + H.h);
+    const bx0 = B.x0 - B.t - o, bx1 = B.x1 + B.t + o, bz0 = B.z0 - B.t - o, yb = F + B.h + 0.2;
+    lights(line(bx0, B.z1, bx0, bz0, yb, 2.2), 0.2, 0.65, true); lights(line(bx0, bz0, bx1, bz0, yb, 2.2), 0.2, 0.65, true); lights(line(bx1, bz0, bx1, B.z1, yb, 2.2), 0.2, 0.65, true);
+    icicles(B.x0 - B.t - e, B.z1, B.x0 - B.t - e, B.z0 - B.t - e, F + B.h); icicles(B.x0 - B.t - e, B.z0 - B.t - e, B.x1 + B.t + e, B.z0 - B.t - e, F + B.h); icicles(B.x1 + B.t + e, B.z0 - B.t - e, B.x1 + B.t + e, B.z1, F + B.h);
+  }
+  { // a big glowing sign on the roof, seen from the hut over the hallway
+    const yr = F + M.h + 0.38, zb = M.z1 + T - 0.45;
+    for (const s of [-1, 1]) box(LB, X + s * 2.6 - 0.08, X + s * 2.6 + 0.08, yr, yr + 0.5, zb - 0.08, zb + 0.08, '#1a1c20');
+    box(LB, X - 3.65, X + 3.65, yr + 0.45, yr + 1.85, zb - 0.07, zb + 0.07, '#15171c');
+    const P = glowSign('CANDY SHOP', 7.0, 1.3, '#4fc8ff', '#121419'); P.mesh.position.set(X, yr + 1.15, zb + 0.075); Z.add(P.mesh);
+  }
+  place(sign('CANDY SHOP', 2.0, 0.38, '#6fd3ff', '#06202a', 'hub').mesh, M.x1 + T + 0.012, F + 3.4, SHOP.feat.z, Math.PI / 2); // over the east door
+
+  // ---- lighting fixtures ----
+  function ceilPanel(x, z, yTop, w, d) { box(LB, x - w / 2 - 0.07, x + w / 2 + 0.07, yTop - 0.05, yTop, z - d / 2 - 0.07, z + d / 2 + 0.07, '#17191c'); box(GB, x - w / 2, x + w / 2, yTop - 0.07, yTop - 0.05, z - d / 2, z + d / 2, '#f4f7ff'); }
+  function pendant(x, z, yTop, drop = 0.9) {
+    LD.push(part(new THREE.CylinderGeometry(0.012, 0.012, drop, 3, 1, true), '#15171a', [x, yTop - drop / 2, z]));
+    LD.push(part(new THREE.CylinderGeometry(0.07, 0.46, 0.16, 14), '#24272c', [x, yTop - drop - 0.08, z]));
+    GD.push(part(new THREE.CircleGeometry(0.42, 14), '#fff6dc', [x, yTop - drop - 0.165, z], [Math.PI / 2, 0, 0]));
+  }
+  for (const x of [X - 7, X, X + 7]) for (const z of [-26.0, -38.6]) ceilPanel(x, z, F + M.h, 1.6, 0.8);
+  for (const [x, z] of [[X - 3.5, -26.0], [X + 3.5, -26.0], [X - 3.5, -38.6], [X + 3.5, -38.6], [X - 7.6, SHOP.feat.z], [X + 7.6, SHOP.feat.z]]) pendant(x, z, F + M.h);
+  for (const z of [-11.0, -14.5, -18.0, -21.5]) ceilPanel(X, z, F + H.h, 1.0, 0.5);
+  for (const x of [X - 3, X + 3]) ceilPanel(x, -45.0, F + B.h, 1.2, 0.6);
+  // string lights: two rows across the hall and a ring round every room
+  for (const z of [-29.3, -35.3]) lights(line(M.x0 + 0.15, z, M.x1 - 0.15, z, F + M.h - 0.1, 4.3), 0.55, 0.55, false);
+  ring(M.x0 + 0.15, M.x1 - 0.15, M.z0 + 0.15, M.z1 - 0.15, F + M.h - 0.25, 0.3, 3.6, 0.55, false);
+  lights(line(H.x0 + 0.12, H.z1 - 0.3, H.x0 + 0.12, H.z0 + 0.05, F + H.h - 0.1, 2.3), 0.2, 0.5, true); lights(line(H.x1 - 0.12, H.z1 - 0.3, H.x1 - 0.12, H.z0 + 0.05, F + H.h - 0.1, 2.3), 0.2, 0.5, true);
+  ring(B.x0 + 0.15, B.x1 - 0.15, B.z0 + 0.15, B.z1 - 0.15, F + B.h - 0.15, 0.25, 2.4, 0.55, false);
+
+  // ---- decorations: wreaths, snowflakes, garlands round the doors, planters, snow drifts ----
+  function wreath(list, x, y, z, ry, r = 0.42) {
+    const W = [part(new THREE.TorusGeometry(r, r * 0.28, 6, 14), '#1f5a2e', [0, 0, 0], [0, 0, 0], [1, 1, 1], 0.25)];
+    for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + 0.2; W.push(part(new THREE.IcosahedronGeometry(r * 0.19, 0), i % 2 ? '#2a6e3a' : '#1b4d29', [Math.cos(a) * r, Math.sin(a) * r, r * 0.12], [i, i * 2, 0], [1, 1, 1], 0.2)); }
+    for (let i = 0; i < 7; i++) { const a = i / 7 * TAU + 0.5; W.push(part(new THREE.OctahedronGeometry(r * 0.085, 0), '#d0202a', [Math.cos(a) * r * 1.05, Math.sin(a) * r * 1.05, r * 0.25])); }
+    for (const s of [-1, 1]) W.push(part(new THREE.SphereGeometry(r * 0.2, 6, 4), '#d0202a', [s * r * 0.22, -r, r * 0.3], [0, 0, s * 0.5], [1.4, 0.8, 0.5]));
+    W.push(part(new THREE.BoxGeometry(r * 0.17, r * 0.17, r * 0.14), '#a3141f', [0, -r, r * 0.32]));
+    for (const s of [-1, 1]) W.push(part(new THREE.BoxGeometry(r * 0.11, r * 0.46, r * 0.04), '#d0202a', [s * r * 0.13, -r * 1.27, r * 0.3], [0, 0, s * 0.35]));
+    local(list, W, x, y, z, ry);
+  }
+  function flake(list, x, y, z, ry, r = 0.36) { // flat, facing out of the wall
+    const P = [];
+    for (let i = 0; i < 3; i++) P.push(part(new THREE.PlaneGeometry(r * 2, r * 0.1), '#eef4ff', [0, 0, 0.01], [0, 0, i * Math.PI / 3]));
+    for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3, cx = Math.cos(a) * r * 0.6, cy = Math.sin(a) * r * 0.6; for (const s of [-1, 1]) P.push(part(new THREE.PlaneGeometry(r * 0.4, r * 0.08), '#eef4ff', [cx + Math.cos(a + s * 0.9) * r * 0.17, cy + Math.sin(a + s * 0.9) * r * 0.17, 0.012], [0, 0, a + s * 0.9])); }
+    local(list, P, x, y, z, ry);
+  }
+  function garland(pts, nx, nz, base) { // bushy green rope with little warm lights, nudged toward the room by (nx, nz)
+    const W = base ? LB : LD, G2 = base ? GB : GD; let n = 0;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i], b = pts[i + 1], m = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 0.17));
+      for (let k = 0; k < m; k++, n++) {
+        const u = k / m, p = [lerp(a[0], b[0], u), lerp(a[1], b[1], u), lerp(a[2], b[2], u)];
+        W.push(part(new THREE.IcosahedronGeometry(0.115, 0), n % 3 ? '#1d5a2c' : '#2b7340', p, [n * 1.7, n * 0.9, n * 2.3], [1, 1, 1], 0.25));
+        if (n % 3 === 0) G2.push(part(new THREE.OctahedronGeometry(0.03, 0), n % 2 ? '#ffe9a8' : '#ff6a5a', [p[0] + nx * 0.1 + Math.sin(n) * 0.04, p[1] + Math.cos(n) * 0.05, p[2] + nz * 0.1]));
+      }
+    }
+  }
+  const doorGarland = (alongX, c, a0, a1, top, nx, nz, base) => garland(alongX ? [[a0, F + 0.1, c], [a0, top, c], [a1, top, c], [a1, F + 0.1, c]] : [[c, F + 0.1, a0], [c, top, a0], [c, top, a1], [c, F + 0.1, a1]], nx, nz, base);
+  doorGarland(true, M.z1 - 0.1, H.x0 - 0.14, H.x1 + 0.14, F + H.h + 0.12, 0, -1, false);                     // hallway door, shop side
+  doorGarland(true, M.z0 + 0.1, SHOP.backDoor[0] - 0.14, SHOP.backDoor[1] + 0.14, F + 3.52, 0, 1, false);    // back room door
+  doorGarland(false, M.x1 - 0.1, SHOP.eastDoor[0] - 0.14, SHOP.eastDoor[1] + 0.14, F + 3.12, -1, 0, false); // east door
+  doorGarland(true, H.z1 + 0.08, H.x0 - H.t / 2, H.x1 + H.t / 2, F + 2.88, 0, 1, true);                    // the hallway's mouth at the hut
+  for (const [x, y, z, ry] of [[X - 6.2, F + 4.3, M.z0 + 0.03, 0], [X + 6.2, F + 4.3, M.z0 + 0.03, 0], [X - 4.6, F + 2.7, M.z1 - 0.03, Math.PI], [X + 4.6, F + 2.7, M.z1 - 0.03, Math.PI],
+    [M.x0 + 0.03, F + 3.4, -27.0, Math.PI / 2], [M.x0 + 0.03, F + 3.4, -37.6, Math.PI / 2], [M.x1 - 0.03, F + 3.8, SHOP.feat.z, -Math.PI / 2], [M.x1 - 0.03, F + 3.3, -26.4, -Math.PI / 2],
+    [B.x0 + 0.03, F + 2.9, -44.9, Math.PI / 2], [B.x1 - 0.03, F + 2.9, -44.9, -Math.PI / 2]]) wreath(LD, x, y, z, ry);
+  wreath(LB, H.x0 + 0.03, F + 2.2, -13.0, Math.PI / 2); wreath(LB, H.x1 - 0.03, F + 2.2, -19.5, -Math.PI / 2);
+  for (const [x, y, z, ry, r] of [[X - 8.6, F + 4.1, M.z1 - 0.04, Math.PI, 0.45], [X + 8.6, F + 4.1, M.z1 - 0.04, Math.PI, 0.45], [M.x0 + 0.04, F + 4.5, SHOP.feat.z, Math.PI / 2, 0.5],
+    [M.x1 - 0.04, F + 4.3, -37.0, -Math.PI / 2, 0.45], [X - 9.6, F + 3.1, M.z0 + 0.04, 0, 0.4], [X + 9.6, F + 3.1, M.z0 + 0.04, 0, 0.4]]) flake(LD, x, y, z, ry, r);
+  flake(LB, H.x1 - 0.04, F + 2.3, -13.0, -Math.PI / 2, 0.3); flake(LB, H.x0 + 0.04, F + 2.3, -19.5, Math.PI / 2, 0.3);
+  function planter(x, z, w, d) {
+    box(LB, x - w / 2, x + w / 2, F, F + 0.6, z - d / 2, z + d / 2, '#3a3e45'); box(LB, x - w / 2 + 0.05, x + w / 2 - 0.05, F + 0.6, F + 0.62, z - d / 2 + 0.05, z + d / 2 - 0.05, '#2a2018');
+    const long = w > d;
+    for (let i = 0; i < 5; i++) {
+      const o = (i / 4 - 0.5) * (Math.max(w, d) - 0.3), h = 0.55 + (i % 3) * 0.22, px = x + (long ? o : 0), pz = z + (long ? 0 : o);
+      LD.push(part(new THREE.CylinderGeometry(0.012, 0.026, h, 4, 1, true), '#4a3d33', [px, F + 0.6 + h / 2, pz], [long ? 0 : (i - 2) * 0.12, 0, long ? (i - 2) * 0.12 : 0]));
+      LD.push(part(new THREE.IcosahedronGeometry(0.12 + (i % 2) * 0.05, 0), C.snow, [px + (long ? (i - 2) * 0.06 : 0), F + 0.6 + h, pz + (long ? 0 : (i - 2) * 0.06)], [i, i, i]));
+      LD.push(part(new THREE.IcosahedronGeometry(0.085, 0), C.snow, [px, F + 0.6 + h * 0.55, pz], [i * 2, i, 0]));
+    }
+    addBox(x - w / 2, x + w / 2, 0, F + 0.6, z - d / 2, z + d / 2, 'shop');
+  }
+  planter(M.x0 + 0.75, M.z1 - 0.45, 1.1, 0.55); planter(M.x1 - 0.75, M.z1 - 0.45, 1.1, 0.55);
+  planter(SHOP.backDoor[0] - 1.2, M.z0 + 0.45, 1.1, 0.55); planter(SHOP.backDoor[1] + 1.2, M.z0 + 0.45, 1.1, 0.55); planter(M.x0 + 0.45, M.z0 + 1.4, 0.55, 1.1);
+  const drift = (list, x, z, rx, rz, h = 0.22) => list.push(part(new THREE.SphereGeometry(1, 12, 5, 0, TAU, 0, Math.PI / 2), C.snow, [x, F, z], [0, (x * 3.1 + z) % TAU, 0], [rx, h, rz], 0.03));
+  for (const [x, z, rx, rz, h] of [[M.x0 + 0.6, -29.4, 1.1, 0.55, 0.22], [M.x0 + 0.7, -35.6, 1.3, 0.6, 0.26], [M.x1 - 0.6, -26.6, 1.0, 0.55, 0.2], [M.x1 - 0.55, -35.2, 0.9, 0.5, 0.2],
+    [X - 2.5, M.z1 - 0.55, 0.8, 0.42, 0.16], [X + 2.6, M.z1 - 0.5, 0.7, 0.4, 0.14], [M.x0 + 1.5, M.z0 + 0.5, 1.1, 0.45, 0.2], [X + 6.0, M.z0 + 0.5, 1.0, 0.45, 0.18],
+    [B.x0 + 0.7, B.z0 + 0.6, 0.9, 0.5, 0.2], [B.x1 - 0.7, B.z0 + 0.6, 0.9, 0.5, 0.2]]) drift(LD, x, z, rx, rz, h);
+  drift(LB, H.x0 + 0.35, H.z0 + 0.6, 0.5, 0.9, 0.12); drift(LB, H.x1 - 0.35, H.z0 + 1.4, 0.45, 0.8, 0.12);
+  // the CANDY SHOP letters on the back wall, in the same pale blue as the LED strip
+  { const P = glowSign('CANDY SHOP', 6.2, 0.95, '#43bfff', null, '#d6f4ff'); P.mesh.position.set(X, F + 4.45, M.z0 + 0.02); Z.add(P.mesh); SHOP_DETAIL.push(P.mesh); }
+
+  // ---- a sign on a black stand with a red bow; the panel tilts back so it reads from standing height ----
+  function signStand(P, x, z, ry) {
+    const S = [];
+    S.push(part(new THREE.BoxGeometry(0.07, 0.8, 0.07), '#111216', [0, F + 0.4, 0]));
+    S.push(part(new THREE.BoxGeometry(0.5, 0.04, 0.32), '#111216', [0, F + 0.02, 0]));
+    S.push(part(new THREE.BoxGeometry(1.12, 0.84, 0.05), '#111216', [0, F + 1.1, -0.02], [-0.2, 0, 0]));
+    for (const s of [-1, 1]) S.push(part(new THREE.SphereGeometry(0.09, 8, 6), '#d0202a', [s * 0.1, F + 0.22, 0.06], [0, 0, s * 0.5], [1.5, 0.9, 0.6]));
+    S.push(part(new THREE.BoxGeometry(0.07, 0.07, 0.07), '#a3141f', [0, F + 0.22, 0.07]));
+    for (const s of [-1, 1]) S.push(part(new THREE.BoxGeometry(0.05, 0.17, 0.02), '#d0202a', [s * 0.05, F + 0.11, 0.07], [0, 0, s * 0.35]));
+    local(LB, S, x, 0, z, ry);
+    P.mesh.position.set(x + Math.sin(ry) * 0.012, F + 1.1, z + Math.cos(ry) * 0.012); P.mesh.rotation.set(-0.2, ry, 0, 'YXZ'); Z.add(P.mesh); SHOP_DETAIL.push(P.mesh);
+    const side = Math.abs(Math.sin(ry)) > 0.5; // thin along the way it faces, wide across
+    if (side) addBox(x - 0.12, x + 0.12, 0, F + 1.55, z - 0.58, z + 0.58, 'shop'); else addBox(x - 0.58, x + 0.58, 0, F + 1.55, z - 0.12, z + 0.12, 'shop');
+  }
+
+  // ---- red carpet: a snowflake octagon under the Santa set, with runners to every door ----
+  {
+    const tex = kind => {
+      const N = kind === 'oct' ? 512 : 256, cv = document.createElement('canvas'); cv.width = cv.height = N; const x = cv.getContext('2d');
+      const red = '#a5161d', deep = '#7c0d13', cream = '#f3ece2';
+      const fl = (cx, cy, r) => { x.save(); x.translate(cx, cy); x.strokeStyle = cream; x.lineWidth = Math.max(2, r * 0.13); x.lineCap = 'round'; for (let i = 0; i < 6; i++) { x.rotate(Math.PI / 3); x.beginPath(); x.moveTo(0, 0); x.lineTo(0, -r); x.moveTo(0, -r * 0.55); x.lineTo(-r * 0.25, -r * 0.8); x.moveTo(0, -r * 0.55); x.lineTo(r * 0.25, -r * 0.8); x.stroke(); } x.restore(); };
+      x.fillStyle = red; x.fillRect(0, 0, N, N);
+      if (kind === 'oct') {
+        const m = N / 2;
+        x.fillStyle = deep; x.beginPath(); x.arc(m, m, m * 0.92, 0, TAU); x.fill();
+        x.fillStyle = red; x.beginPath(); x.arc(m, m, m * 0.76, 0, TAU); x.fill();
+        x.fillStyle = cream;
+        for (let i = 0; i < 48; i++) { const a0 = i / 48 * TAU, a1 = (i + 0.5) / 48 * TAU, a2 = (i + 1) / 48 * TAU; x.beginPath(); x.moveTo(m + Math.cos(a0) * m * 0.79, m + Math.sin(a0) * m * 0.79); x.lineTo(m + Math.cos(a1) * m * 0.885, m + Math.sin(a1) * m * 0.885); x.lineTo(m + Math.cos(a2) * m * 0.79, m + Math.sin(a2) * m * 0.79); x.closePath(); x.fill(); }
+        x.strokeStyle = cream; x.lineWidth = 5; for (const r of [0.74, 0.905]) { x.beginPath(); x.arc(m, m, m * r, 0, TAU); x.stroke(); }
+        for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; fl(m + Math.cos(a) * m * 0.62, m + Math.sin(a) * m * 0.62, m * 0.075); }
+      } else {
+        for (const s of [0, 1]) {
+          x.fillStyle = deep; x.fillRect(s ? N - 46 : 0, 0, 46, N);
+          x.fillStyle = cream; x.fillRect(s ? N - 40 : 34, 0, 6, N); x.fillRect(s ? N - 12 : 6, 0, 6, N);
+          x.strokeStyle = cream; x.lineWidth = 3; x.beginPath();
+          for (let y = 0, k = 0; y <= N; y += 16, k++) { const px = (s ? N - 23 : 23) + (k % 2 ? 6 : -6); y ? x.lineTo(px, y) : x.moveTo(px, y); }
+          x.stroke();
+        }
+        fl(N / 2, N / 2, N * 0.2); fl(N / 2, 0, N * 0.08); fl(N / 2, N, N * 0.08);
+      }
+      const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t;
+    };
+    const runMat = new THREE.MeshLambertMaterial({ map: tex('run') }), octMat = new THREE.MeshLambertMaterial({ map: tex('oct') });
+    const RW = 1.4, runs = [];
+    const runner = (x, z, len, alongX) => { const g = new THREE.PlaneGeometry(RW, len); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) * len / RW); g.rotateX(-Math.PI / 2); if (alongX) g.rotateY(Math.PI / 2); g.translate(x, F + 0.012, z); runs.push(g.toNonIndexed()); };
+    const fz = SHOP.feat.z, octIn = 4.4 * Math.cos(Math.PI / 8);
+    runner(X, (H.z1 + fz + octIn - 0.3) / 2, H.z1 - (fz + octIn - 0.3), false);                                 // from the hut, down the hallway, to the stage
+    runner(X, (fz - octIn + 0.3 + SHOP.preview.z) / 2, (fz - octIn + 0.3) - SHOP.preview.z, false);             // on into the back room
+    runner((X + octIn - 0.3 + M.x1 + T) / 2, fz, M.x1 + T - (X + octIn - 0.3), true);                          // out to the east door
+    runner((X - octIn + 0.3 + SHOP.gold.x) / 2, fz, (X - octIn + 0.3) - SHOP.gold.x, true);                    // to the golden set
+    let n = 0; for (const g of runs) n += g.attributes.position.count;
+    const geo = new THREE.BufferGeometry(), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2); let o = 0;
+    for (const g of runs) { const c = g.attributes.position.count; pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3); uv.set(g.attributes.uv.array, o * 2); o += c; }
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.computeBoundingSphere();
+    const rm = new THREE.Mesh(geo, runMat); rm.matrixAutoUpdate = false; Z.add(rm);
+    const og = new THREE.CircleGeometry(4.4, 8, Math.PI / 8 - Math.PI / 2); og.rotateX(-Math.PI / 2); og.translate(X, F + 0.05, fz);
+    const oct = new THREE.Mesh(og, octMat); oct.matrixAutoUpdate = false; Z.add(oct);
+    LB.push(part(new THREE.CylinderGeometry(4.4, 4.4, 0.05, 8, 1, true, Math.PI / 8), '#6a0b10', [X, F + 0.025, fz]));
+  }
+
+  // ---- the Santa set on a snowy stage ringed with garland ----
+  {
+    const { x, z } = SHOP.feat, top = F + 0.05;
+    LB.push(part(new THREE.SphereGeometry(2.3, 30, 8, 0, TAU, 0, Math.PI / 2), C.snow, [x, top, z], [0, 0, 0], [1, 0.3, 1], 0.02));
+    for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + 0.4, r = 1.55 + (i % 2) * 0.25; LB.push(part(new THREE.SphereGeometry(0.5, 10, 4, 0, TAU, 0, Math.PI / 2), C.snow, [x + Math.cos(a) * r, top, z + Math.sin(a) * r], [0, a, 0], [1, 0.45 + (i % 3) * 0.08, 0.8], 0.02)); }
+    LD.push(part(new THREE.TorusGeometry(2.45, 0.19, 6, 48), '#1d5a2c', [x, top + 0.16, z], [Math.PI / 2, 0, 0], [1, 1, 1], 0.25));
+    for (let i = 0; i < 40; i++) { const a = i / 40 * TAU; LD.push(part(new THREE.IcosahedronGeometry(0.14, 0), i % 3 ? '#1d5a2c' : '#2b7340', [x + Math.cos(a) * 2.45, top + 0.2 + Math.sin(i * 2.1) * 0.05, z + Math.sin(a) * 2.45], [i, i * 1.3, i * 0.7], [1, 1, 1], 0.25)); }
+    for (let i = 0; i < 30; i++) { const a = (i + 0.5) / 30 * TAU, r = 2.45 + (i % 2 ? 0.17 : -0.12); GD.push(part(new THREE.OctahedronGeometry(0.04, 0), i % 3 ? '#fff0b8' : '#ffd23f', [x + Math.cos(a) * r, top + 0.33, z + Math.sin(a) * r])); }
+    addCyl(x, z, 2.7, 0, 1.6, 'shop');
+    signStand(bundleSign(SHOP_SETS[0]), x, z + 3.3, 0);
+  }
+  // ---- the golden set on a pile of candy ----
+  {
+    const { x, z } = SHOP.gold, top = F + 0.36;
+    LB.push(part(new THREE.CylinderGeometry(1.1, 1.18, 0.36, 24), '#30343a', [x, F + 0.18, z]));
+    LB.push(part(new THREE.TorusGeometry(1.1, 0.035, 4, 32), '#ffcf3a', [x, top, z], [Math.PI / 2, 0, 0]));
+    LB.push(part(new THREE.CylinderGeometry(1.0, 1.08, 0.2, 20), '#ffcf3a', [x, top + 0.04, z], [0, 0, 0], [1, 1, 1], 0.15)); // the bottom of the heap, so it reads from far away
+    const cols = ['#ffcf3a', '#ffd23f', '#ffb22e', '#ffcf3a', '#ff5fb7', '#6dffc0', '#ffe68a', '#c86bff'];
+    for (let i = 0; i < 80; i++) {
+      const a = R() * TAU, r = 0.22 + Math.sqrt(R()) * 0.76, y = top + 0.14 + 0.34 * (1 - r / 1.05) ** 1.6 + R() * 0.05, col = cols[i % cols.length], ry = R() * TAU, roll = (R() - 0.5) * 0.8;
+      const P = [part(new THREE.IcosahedronGeometry(0.06, 0), col, [0, 0, 0], [0, 0, 0], [1.3, 0.85, 0.85])];
+      for (const s of [-1, 1]) P.push(part(new THREE.ConeGeometry(0.035, 0.06, 4), col, [s * 0.095, 0, 0], [0, 0, s * Math.PI / 2]));
+      const g = mergeGeos(P); xf(g, [x + Math.cos(a) * r, y, z + Math.sin(a) * r], [roll, ry, 0]); LD.push(g);
+    }
+    addCyl(x, z, 1.2, 0, 1.6, 'shop');
+    signStand(bundleSign(SHOP_SETS[1]), x + 1.85, z, Math.PI / 2);
+  }
+  // ---- the Christmas tree, with glowing baubles, a star and presents ----
+  {
+    const { x, z } = SHOP.tree, face = Math.atan2(SHOP.feat.x - x, SHOP.feat.z + 6 - z);
+    LB.push(part(new THREE.CylinderGeometry(0.17, 0.22, 0.7, 8), '#4a3324', [x, F + 0.35, z]));
+    [[1.75, 1.6, 0.5], [1.45, 1.5, 1.3], [1.15, 1.35, 2.05], [0.85, 1.2, 2.75], [0.55, 1.0, 3.4]].forEach(([r, h, y0], i) => {
+      LB.push(part(new THREE.ConeGeometry(r, h, 12), i % 2 ? '#1f6b3a' : '#195c31', [x, F + y0 + h / 2, z], [0, i * 0.4, 0], [1, 1, 1], 0.12));
+      const n = Math.round(r * 7);
+      for (let k = 0; k < n; k++) { const a = k / n * TAU + i, f = 0.16 + (k % 3) * 0.13, rr2 = r * (1 - f) + 0.03; GD.push(part(new THREE.IcosahedronGeometry(0.065, 0), BULB[(k + i) % BULB.length], [x + Math.cos(a) * rr2, F + y0 + h * f, z + Math.sin(a) * rr2])); }
+    });
+    const st = new THREE.Shape();
+    for (let i = 0; i < 10; i++) { const a = i / 10 * TAU + Math.PI / 2, r = i % 2 ? 0.12 : 0.28; if (i) st.lineTo(Math.cos(a) * r, Math.sin(a) * r); else st.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
+    const sg = new THREE.ExtrudeGeometry(st, { depth: 0.07, bevelEnabled: false }); sg.translate(0, 0, -0.035);
+    GB.push(part(sg, '#ffd84a', [x, F + 4.62, z], [0, face, 0]));
+    const PC = [['#c8102e', '#ffd23f'], ['#1f8a3a', '#f4f4f4'], ['#2a5bd7', '#ffd23f'], ['#ffcf3a', '#c8102e'], ['#f4f4f4', '#d0202a'], ['#7a3cff', '#6dffc0']];
+    for (let i = 0; i < 10; i++) {
+      const a = i / 10 * TAU + 0.4, r = 1.05 + (i % 3) * 0.32, w = 0.32 + (i % 4) * 0.08, h = 0.24 + (i % 3) * 0.1, d = 0.3 + ((i + 1) % 4) * 0.07, [bc, rc] = PC[i % PC.length];
+      const P = [part(new THREE.BoxGeometry(w, h, d), bc, [0, h / 2, 0]), part(new THREE.BoxGeometry(w + 0.012, h + 0.012, 0.06), rc, [0, h / 2, 0]), part(new THREE.BoxGeometry(0.06, h + 0.012, d + 0.012), rc, [0, h / 2, 0])];
+      for (const s of [-1, 1]) P.push(part(new THREE.OctahedronGeometry(0.05, 0), rc, [s * 0.045, h + 0.03, 0], [0, 0, s * 0.6], [1.2, 0.7, 0.5]));
+      const g = mergeGeos(P); xf(g, [x + Math.cos(a) * r, F, z + Math.sin(a) * r], [0, a * 2.3, 0]); LB.push(g);
+    }
+    addCyl(x, z, 1.95, 0, 2.2, 'shop');
+  }
+  // ---- a tall navy cabinet in the corner ----
+  {
+    const x0 = M.x1 - 0.62, cz = -39.6;
+    box(LB, x0, M.x1, F, F + 2.7, cz - 0.8, cz + 0.8, '#1c2b5e'); box(LB, x0 - 0.01, x0, F + 0.1, F + 2.6, cz - 0.01, cz + 0.01, '#0d1430');
+    for (const s of [-1, 1]) box(LB, x0 - 0.05, x0 - 0.01, F + 1.15, F + 1.45, cz + s * 0.09 - 0.02, cz + s * 0.09 + 0.02, '#c9d1dd');
+    box(LB, x0 - 0.04, M.x1, F + 2.7, F + 2.78, cz - 0.84, cz + 0.84, '#14204a');
+    addBox(x0, M.x1, 0, F + 2.78, cz - 0.84, cz + 0.84, 'shop');
+  }
+  // ---- back room: the catalog on the wall, the preview stand, and four glass cases ----
+  {
+    const { x, z } = SHOP.catalog;
+    box(LB, x - 1.1, x + 1.1, F + 0.88, F + 2.28, z - 0.03, z - 0.005, '#111216');
+    const P = glowSign('ALL ITEMS', 2.4, 0.5, '#43bfff', null, '#d6f4ff'); P.mesh.position.set(x, F + 2.68, B.z0 + 0.02); Z.add(P.mesh); SHOP_DETAIL.push(P.mesh);
+    const p = SHOP.preview;
+    LB.push(part(new THREE.CylinderGeometry(0.5, 0.55, 0.32, 22), '#ffd23f', [p.x, F + 0.16, p.z]));
+    addCyl(p.x, p.z, 0.6, 0, 1.8, 'shop');
+    const glass = [], items = [['witch', B.x0 + 1.4, -43.4, Math.PI / 2], ['wings', B.x0 + 1.4, -46.4, Math.PI / 2], ['halo', B.x1 - 1.4, -43.4, -Math.PI / 2], ['tree', B.x1 - 1.4, -46.4, -Math.PI / 2]];
+    for (const [id, cx, cz, ry] of items) {
+      box(LB, cx - 0.36, cx + 0.36, F, F + 1.0, cz - 0.36, cz + 0.36, '#e9ecf0'); box(LB, cx - 0.38, cx + 0.38, F, F + 0.08, cz - 0.38, cz + 0.38, '#2b2f34');
+      box(LB, cx - 0.36, cx + 0.36, F + 1.72, F + 1.78, cz - 0.36, cz + 0.36, '#e9ecf0');
+      glass.push(part(new THREE.BoxGeometry(0.7, 0.72, 0.7), '#ffffff', [cx, F + 1.36, cz]));
+      GB.push(part(new THREE.BoxGeometry(0.5, 0.02, 0.5), '#f4f7ff', [cx, F + 1.705, cz]));
+      addBox(cx - 0.38, cx + 0.38, 0, F + 1.78, cz - 0.38, cz + 0.38, 'shop');
+      const inner = makeCos(id); inner.updateMatrixWorld(true);
+      const bb = new THREE.Box3().setFromObject(inner), size = bb.getSize(new THREE.Vector3()), k = Math.min(2.6, 0.5 / Math.max(size.x, size.y, size.z));
+      inner.scale.setScalar(k); inner.updateMatrixWorld(true); bb.setFromObject(inner); inner.position.sub(bb.getCenter(new THREE.Vector3()));
+      const holder = new THREE.Group(); holder.add(inner); holder.position.set(cx, F + 1.34, cz); holder.userData.ph = cx + cz; Z.add(holder); SHOP_SPIN.push(holder); SHOP_DETAIL.push(holder);
+      const c = COS_BY_ID[id], lab = labelSign(c[1] + ' · ' + c[3], 0.66, 0.17);
+      lab.mesh.position.set(cx + Math.sin(ry) * 0.365, F + 0.78, cz + Math.cos(ry) * 0.365); lab.mesh.rotation.y = ry; Z.add(lab.mesh); SHOP_DETAIL.push(lab.mesh);
+    }
+    const gm = new THREE.Mesh(mergeGeos(glass), new THREE.MeshBasicMaterial({ color: 0xcfe9ff, transparent: true, opacity: 0.13, depthWrite: false })); gm.renderOrder = 2; Z.add(gm); SHOP_DETAIL.push(gm);
+  }
+  Z.add(meshOf(LB)); Z.add(meshOf(GB, MAT.glow));
+  const ld = meshOf(LD), gd = meshOf(GD, MAT.glow); Z.add(ld, gd); SHOP_DETAIL.push(ld, gd);
+})();
+
+// ---- display mannequins: the Santa set floats above its snow, the golden set stands on its candy ----
+function shopDisplay(o) {
+  const av = new Avatar(); av.setTag('', ''); av.tag.visible = false; av.setColor(o.color); for (const s in o.cos) av.setCos(s, o.cos[s]); av.setScale(o.s);
+  const D = { av, ...o }; SHOP_AV.push(D); return D;
+}
+shopDisplay({ x: SHOP.feat.x, z: SHOP.feat.z, s: 2.0, hy: DECK_Y + 0.74 + 0.76 + 0.82 * 2.0, feet: DECK_Y + 0.74, spin: 0.32, bob: 0.07, arm: 0.72, drop: 0.42,
+  color: colorIdx('Blood Moon'), cos: { hat: 'xmas', face: 'beard', badge: 'belt' } });
+shopDisplay({ x: SHOP.gold.x, z: SHOP.gold.z, s: 1.35, hy: DECK_Y + 0.36 + 1.35 * 1.35, feet: DECK_Y + 0.78, spin: -0.4, bob: 0, arm: 0.42, drop: 0.55,
+  color: colorIdx('Gold'), cos: { hat: 'crown' } });
+
+function updateShop(dt, t) {
+  const hx = me.headWorld.x, hz = me.headWorld.z, inHub = me.zone === 'hub';
+  SHOP_IN += ((started && inHub && inShopInside(hx, hz) ? 1 : 0) - SHOP_IN) * Math.min(1, dt * 3);
+  const atDoor = Math.hypot(hx - (SHOP.main.x1 + SHOP.main.t), hz - SHOP.feat.z) < 9, inHut = Math.abs(hx) < 10 && Math.abs(hz) < 10;
+  const detail = SHOP_NEAR = inHub && (SHOP_IN > 0.01 || atDoor), near = detail || (inHub && inHut);
+  for (const o of SHOP_DETAIL) o.visible = detail;
+  if (UI.shop) UI.shop.mesh.visible = detail;
+  SHOP_AV.forEach((D, i) => D.av.setVisible(i === 0 ? near : detail));
+  if (!near) return;
+  for (const D of SHOP_AV) {
+    const s = D.s, yaw = t * D.spin, hy = D.hy + Math.sin(t * 1.3) * D.bob, rx = Math.cos(yaw), rz = -Math.sin(yaw), fx = -Math.sin(yaw) * 0.08 * s, fz = -Math.cos(yaw) * 0.08 * s;
+    _q1.setFromEuler(_e1.set(0, yaw, 0));
+    _v1.set(D.x, hy, D.z);
+    _v2.set(D.x - rx * D.arm * s + fx, hy - D.drop * s, D.z - rz * D.arm * s + fz);
+    _v3.set(D.x + rx * D.arm * s + fx, hy - D.drop * s, D.z + rz * D.arm * s + fz);
+    D.av.pose(_v1, _q1, _v2, _v3, D.feet, dt, t);
+  }
+  for (const h of SHOP_SPIN) h.rotation.y = t * 0.6 + h.userData.ph;
+}
+
 // ===== 90_main.js =====
 // ---------- main loop ----------
+const SHOP_SKY = new THREE.Color(0xe9eef6), SHOP_GND = new THREE.Color(0x9a9ea6);
 function applyZoneLook() {
   const L = ZONE_LOOK[me.zone], g = G.g;
   let col = L.fog, near = L.near, far = L.far, hemiI = L.hemi;
@@ -4092,8 +4684,10 @@ function applyZoneLook() {
   if (hunt && me.role === 'survivor') { near *= 0.5; far *= 0.6; hemiI *= 0.75; }
   if (hunt && me.role === 'monster') { col = 0x240509; far *= 1.3; hemiI *= 1.35; }
   scene.fog.color.setHex(col); scene.background.setHex(col); scene.fog.near = near; scene.fog.far = far;
-  hemi.intensity = hemiI; moon.intensity = L.moon;
-  hemi.color.setHex(L.sky || 0x8090c8); hemi.groundColor.setHex(L.gnd || 0x201a14); moon.color.setHex(L.moonCol || 0xb8c4ff);
+  const inShop = me.zone === 'hub' ? SHOP_IN : 0; // indoors in the candy shop: bright, clear air
+  if (inShop > 0.001) { scene.fog.near = lerp(near, 18, inShop); scene.fog.far = lerp(far, 80, inShop); }
+  hemi.intensity = lerp(hemiI, 2.6, inShop); moon.intensity = lerp(L.moon, 0.2, inShop);
+  hemi.color.setHex(L.sky || 0x8090c8).lerp(SHOP_SKY, inShop); hemi.groundColor.setHex(L.gnd || 0x201a14).lerp(SHOP_GND, inShop); moon.color.setHex(L.moonCol || 0xb8c4ff);
   for (const k in ZONES) ZONES[k].visible = k === me.zone;
 }
 let attractA = 0.6;
@@ -4128,19 +4722,20 @@ renderer.setAnimationLoop(() => {
   updateHands(dt, t);
   updateSandbox(dt, t);
   updateSnow(dt, t);
+  updateShop(dt, t);
   updateMeAvatar(dt, t);
   publishMe(dt);
   updateRemotes(dt, t);
   voiceTick();
   applyZoneLook();
-  updateHall(t); updateGulper(dt, t); updateCandies(t); updateFireflies(t); updateFX(dt); updatePings(); updateCage();
+  updateHall(t); updateGulper(dt, t); updateCandies(t); updateFireflies(t); updateFX(dt); updatePings(); updateMannequin(t, dt); updateCage();
   updateUI(dt, t); updateAudio(dt);
   renderMonsterCam();
   renderer.render(scene, camera);
 });
 initNet(); initCloud();
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { for (const p of ALL_PANELS) p.dirty = true; for (const R of remotes.values()) R.av.tagText = '\u0000'; });
-window.__dh = { me, G, net, remotes, get profile() { return profile; }, set profile(p) { profile = sanitizeProfile(p); profileChanged(); }, request, teleportTo, beginPlay, SPAWN, ORIGIN, HALL, comp, UI, PANELS, ALL_PANELS, compType, compEnter, compOpt, joinCode, joinPublic, goSolo, music, TRACKS, rig, camera, renderer, scene, inp, hostNow, netPeers, roleOf, GU, voice, voiceEnable, voiceDisable, toggleMute, quickChat, PN, navDir, collideXZ, BOTS, botsTick, navGrid, hubSpots, clearAt, LIFTS, LAB, LAB_CANDY, CANDY_SETS, liftPhase, zoneAt, queryColl, COLL, LIGHT_SPOTS, CANDY_SPOTS, THREE, SBX, sbxSpawn, sbxClear, NPC, NPC_JOINTS, updateSandbox, npcSim, npcContacts, npcDraw, fxUpdate, npcSeams, npcSleep, get myRide() { return myRide; }, setPaused: v => { paused = v; } };
+window.__dh = { me, G, net, remotes, get profile() { return profile; }, set profile(p) { profile = sanitizeProfile(p); profileChanged(); }, request, teleportTo, beginPlay, SPAWN, ORIGIN, HALL, shop, comp, UI, PANELS, ALL_PANELS, compType, compEnter, compOpt, shopAction, SHOP, SHOP_SETS, SHOP_PANELS, SHOP_AV, bundleBuy, bundleCost, inShopInside, get shopIn() { return SHOP_IN; }, joinCode, joinPublic, goSolo, music, TRACKS, rig, camera, renderer, scene, inp, hostNow, netPeers, roleOf, GU, voice, voiceEnable, voiceDisable, toggleMute, quickChat, PN, navDir, collideXZ, BOTS, botsTick, navGrid, hubSpots, clearAt, LIFTS, LAB, LAB_CANDY, CANDY_SETS, liftPhase, zoneAt, queryColl, COLL, LIGHT_SPOTS, CANDY_SPOTS, THREE, SBX, sbxSpawn, sbxClear, NPC, NPC_JOINTS, updateSandbox, npcSim, npcContacts, npcDraw, fxUpdate, npcSeams, npcSleep, get myRide() { return myRide; }, setPaused: v => { paused = v; } };
 setTimeout(() => beginPlay(), 300); // no title menu: the game starts straight away (and goes into VR on a headset)
 
 </script>
