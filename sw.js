@@ -1,5 +1,5 @@
 // Keeps DUSKHOLLOW playable offline: every file is stored on the headset the first time the app opens.
-const V = 'duskhollow-90108faad6';
+const V = 'duskhollow-2faff805ef';
 const FILES = ["./", "./fonts/creepster-latin-400-normal.woff2", "./fonts/fonts.css", "./fonts/rubik-latin-400-normal.woff2", "./fonts/rubik-latin-600-normal.woff2", "./fonts/rubik-latin-800-normal.woff2", "./fonts/vt323-latin-400-normal.woff2", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-maskable-512.png", "./index.html", "./lib/peerjs.min.js", "./lib/three.core.min.js", "./lib/three.module.min.js", "./manifest.webmanifest"];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())));

@@ -425,7 +425,7 @@ function applyVolumes() {
   sfxBus.gain.value = Math.pow(profile.set.sfx / 9, 1.6) * 0.95;
 }
 profileListeners.push(applyVolumes);
-const aok = () => actx && actx.state === 'running';
+const aok = () => actx && (actx.state === 'running' || actx.offline);
 function outAt(pos) {
   if (!pos) return sfxBus;
   const p = actx.createPanner(); p.panningModel = 'equalpower'; p.distanceModel = 'inverse';
@@ -474,6 +474,17 @@ const sfx = {
   thump(pos, v) { if (!aok()) return; const o = outAt(pos); noise({ dur: 0.12, vol: 0.12 + 0.2 * v, f: 380, f2: 120, out: o }); tone({ f: 95, f2: 48, dur: 0.12, vol: 0.12 + 0.25 * v, out: o }); },
   poof() { if (!aok()) return; const t = actx.currentTime; noise({ t, dur: 0.55, vol: 0.4, f: 2600, f2: 260, q: 0.8 }); [2637, 2093, 3136].forEach((f, i) => tone({ type: 'triangle', f, t: t + 0.1 + i * 0.07, dur: 0.2, vol: 0.07 })); },
   chirp() { if (!aok()) return; const t = actx.currentTime, n = irand(2, 4), b = rand(2400, 3600); for (let i = 0; i < n; i++) tone({ f: b, f2: b * rand(1.2, 1.5), t: t + i * 0.13, dur: 0.08, vol: 0.035 }); },
+  shatter(pos) { // a sharp crack, a bright crash, a thud, then shards tinkling down for a second
+    if (!aok()) return; const o = outAt(pos), t = actx.currentTime;
+    noise({ t, dur: 0.08, vol: 0.62, type: 'highpass', f: 2400, q: 0.7, out: o });
+    noise({ t: t + 0.008, dur: 0.6, vol: 0.5, type: 'bandpass', f: 7000, f2: 2600, q: 0.8, out: o });
+    noise({ t, dur: 0.22, vol: 0.28, type: 'lowpass', f: 900, f2: 200, out: o });
+    tone({ type: 'sine', f: 150, f2: 55, t, dur: 0.2, vol: 0.3, out: o });
+    for (let i = 0; i < 30; i++) { const d = 0.03 + Math.pow(Math.random(), 1.7) * 1.15; tone({ type: i % 3 ? 'sine' : 'triangle', f: rand(2600, 8200), t: t + d, dur: rand(0.04, 0.15), vol: rand(0.04, 0.12) * (1 - d / 1.5), out: o }); }
+    for (let i = 0; i < 6; i++) { const d = 0.1 + Math.random() * 0.9; tone({ type: 'sine', f: rand(1500, 2500), t: t + d, dur: rand(0.18, 0.35), vol: 0.05, out: o }); }
+  },
+  knock(pos) { if (!aok()) return; const o = outAt(pos); tone({ type: 'sine', f: 1950, f2: 1750, dur: 0.07, vol: 0.07, out: o }); noise({ dur: 0.045, vol: 0.09, type: 'bandpass', f: 3300, q: 2.5, out: o }); },
+  shimmer(pos) { if (!aok()) return; const o = outAt(pos), t = actx.currentTime; [2093, 2637, 3136, 4186].forEach((f, i) => tone({ type: 'sine', f, t: t + i * 0.07, dur: 0.45, vol: 0.05, out: o })); },
   blip() { if (aok()) tone({ type: 'square', f: pick([660, 880, 1320, 990]), dur: 0.06, vol: 0.025 }); },
   owl() { if (!aok()) return; const t = actx.currentTime; tone({ f: 420, f2: 380, t, dur: 0.35, vol: 0.05, a: 0.05 }); tone({ f: 400, f2: 350, t: t + 0.45, dur: 0.6, vol: 0.05, a: 0.05 }); },
 };
@@ -617,6 +628,13 @@ function musicPulse(dt) {
   return music.track >= 0 ? music.pulse : 0;
 }
 
+async function renderSfx(name, secs = 2, ...args) { // returns the samples of one sound effect (used by the tests)
+  const off = new OfflineAudioContext(1, Math.ceil(44100 * secs), 44100); off.offline = true;
+  const keep = [actx, sfxBus]; actx = off; sfxBus = off.createGain(); sfxBus.connect(off.destination);
+  try { sfx[name](...args); } finally { actx = keep[0]; sfxBus = keep[1]; }
+  return (await off.startRendering()).getChannelData(0);
+}
+
 // ===== 30_world.js =====
 // ---------- collision world ----------
 const COLL = [], GRID = new Map(), GS = 6;
@@ -708,18 +726,21 @@ const SHOP = (() => {
     feat: { x: X, z: -32.3 }, gold: { x: X - 8.2, z: -32.3 }, tree: { x: X + 7.2, z: -37.6 },
     eastDoor: [-33.5, -31.1], backDoor: [X - 2, X + 2],
     catalog: { x: X - 1.3, z: -48.27 }, preview: { x: X + 1.6, z: -46.8 },
+    win: { x: X - 11.15, z0: -29.7, z1: -24.7, sill: 0.55, head: 3.2 },   // the breakable glass, in the middle of the west wall
+    niche: { x0: X - 13.3, x1: X - 11.3, z0: -29.7, z1: -24.7, h: 3.5 },  // the "Coming soon!" display behind it
   };
 })();
 const SHOP_RECTS = [ // outer footprints [x0, x1, z0, z1]: hallway, main hall, back room
   [SHOP.hall.x0 - SHOP.hall.t, SHOP.hall.x1 + SHOP.hall.t, SHOP.hall.z0, SHOP.hall.z1],
   [SHOP.main.x0 - SHOP.main.t, SHOP.main.x1 + SHOP.main.t, SHOP.main.z0 - SHOP.main.t, SHOP.main.z1 + SHOP.main.t],
   [SHOP.back.x0 - SHOP.back.t, SHOP.back.x1 + SHOP.back.t, SHOP.back.z0 - SHOP.back.t, SHOP.back.z1],
+  [SHOP.niche.x0 - 0.3, SHOP.niche.x1, SHOP.niche.z0 - 0.3, SHOP.niche.z1 + 0.3],
 ];
 function inShopRect(x, z, m = 0) { for (const r of SHOP_RECTS) if (x > r[0] - m && x < r[1] + m && z > r[2] - m && z < r[3] + m) return true; return false; }
-function inShopInside(x, z, m = 0.15) { for (const r of [SHOP.hall, SHOP.main, SHOP.back]) if (x > r.x0 - m && x < r.x1 + m && z > r.z0 - m && z < r.z1 + m) return true; return false; }
+function inShopInside(x, z, m = 0.15) { for (const r of [SHOP.hall, SHOP.main, SHOP.back, SHOP.niche]) if (x > r.x0 - m && x < r.x1 + m && z > r.z0 - m && z < r.z1 + m) return true; return false; }
 const SHOP_SPOTS = [ // [standX, standZ, lookX, lookZ] for curious bots
   [SHOP.X, -16, SHOP.X, -9], [SHOP.X, -28.1, SHOP.X, -29], [SHOP.gold.x + 2.6, SHOP.gold.z, SHOP.gold.x, SHOP.gold.z],
-  [SHOP.tree.x - 2.6, SHOP.tree.z + 1.6, SHOP.tree.x, SHOP.tree.z], [SHOP.catalog.x, SHOP.catalog.z + 1.6, SHOP.catalog.x, SHOP.catalog.z],
+  [SHOP.tree.x - 2.6, SHOP.tree.z + 1.6, SHOP.tree.x, SHOP.tree.z], [SHOP.win.x + 2.4, -27.2, SHOP.win.x, -27.2], [SHOP.catalog.x, SHOP.catalog.z + 1.6, SHOP.catalog.x, SHOP.catalog.z],
 ];
 
 // ---------- hub: the hut ----------
@@ -2188,6 +2209,10 @@ function snowSetup() {
   const cv = document.createElement('canvas'); cv.width = cv.height = 32; const cx = cv.getContext('2d'), gr = cx.createRadialGradient(16, 16, 0, 16, 16, 16);
   gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.55, 'rgba(255,255,255,.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); cx.fillStyle = gr; cx.fillRect(0, 0, 32, 32);
   SNOW.pts = new THREE.Points(SNOW.geo, new THREE.PointsMaterial({ color: 0xffffff, map: new THREE.CanvasTexture(cv), size: 0.11, transparent: true, opacity: 0.92, depthWrite: false, alphaTest: 0.03 }));
+  SNOW.pts.material.onBeforeCompile = sh => { // flakes fade out as they near your eyes, instead of becoming big white blobs
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vNear;').replace('#include <fog_vertex>', '#include <fog_vertex>\n\tvNear = smoothstep(0.35, 1.3, -mvPosition.z);');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vNear;').replace('#include <premultiplied_alpha_fragment>', 'gl_FragColor.a *= vNear;\n#include <premultiplied_alpha_fragment>');
+  };
   SNOW.pts.frustumCulled = false; scene.add(SNOW.pts);
 }
 function updateSnow(dt, t) {
@@ -2781,6 +2806,7 @@ function updateHands(dt, t) {
     const hit = rayHitPanel(at), dHit = hit ? hit.point.distanceTo(me.headWorld) : Infinity;
     if (inp.ptr && inp.ptr.start && me.zone === 'sandbox' && sbxRayT(at) < dHit) { } // a dummy is in front: updateSandbox picks it up
     else if (hit && hit.cell) { hit.panel.press(hit.cell); if (inp.ptr) inp.ptr.start = false; }
+    else if (glassPunch(at)) { }
     else if (me.role === 'monster') swipeTag(at);
   }
   if (me.role === 'monster' && G.g && G.g.ph === 'g') touchTag();
@@ -3019,6 +3045,7 @@ function updateRemotes(dt, t) {
     if (Number.isFinite(pr.gr) && R.gr !== null && pr.gr !== R.gr && R.zone === me.zone) sfx.growl(R.head);
     R.gr = Number.isFinite(pr.gr) ? pr.gr : R.gr === null ? 0 : R.gr; R.flags = f;
     if (Array.isArray(pr.qc) && pr.qc[0] !== R.qc) { if (R.qc !== undefined && PHRASES[pr.qc[1]]) { R.av.say(PHRASES[pr.qc[1]]); if (R.zone === me.zone) sfx.chat(R.head); } R.qc = pr.qc[0]; }
+    if (Array.isArray(pr.gl) && pr.gl[0] !== R.gl) { if (R.gl !== undefined && R.zone === 'hub' && me.zone === 'hub') glassBreak(+pr.gl[1], +pr.gl[2], +pr.gl[3], +pr.gl[4], +pr.gl[5], +pr.gl[6], false); R.gl = pr.gl[0]; }
     if (!show) continue;
     const av = R.av, form = formOf(R.role, R.look.mt);
     av.setForm(form); av.setColor(R.look.color); av.setCos('hat', R.look.hat); av.setCos('face', R.look.face); av.setCos('back', R.look.back); av.setCos('badge', R.look.badge);
@@ -4281,6 +4308,10 @@ if (IS_TOUCH) setupTouch();
 // catalog and its preview mannequin. Inside, the light brightens and the fog thins (SHOP_IN, used by applyZoneLook).
 let SHOP_IN = 0;
 const SHOP_PANELS = [], SHOP_SPIN = [], SHOP_AV = [];
+// the breakable glass in the west wall (see glassBuild and glassBreak below)
+const GLASS = { intact: true, brokeAt: 0, seq: 0, fade: 1, REPAIR: 45, col: null, pane: null, streak: null, rem: null, im: null, S: [], live: 0, prev: [new THREE.Vector3(), new THREE.Vector3()], hasPrev: [false, false], knockT: 0 };
+const _gm = new THREE.Matrix4(), _gq = new THREE.Quaternion(), _gs = new THREE.Vector3(), _ge = new THREE.Euler(), _gp = new THREE.Vector3(), _gray = new THREE.Raycaster();
+const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) * 1.15;
 const colorIdx = name => Math.max(0, COLORS.findIndex(c => c[0] === name));
 const SHOP_SETS = [
   { name: 'SANTA SET', items: [['c', colorIdx('Blood Moon')], ['k', 'xmas'], ['k', 'beard'], ['k', 'belt']], msg: '' },
@@ -4388,15 +4419,21 @@ let SHOP_NEAR = false;
       }
     }
     faceDecor(alongX, c0, c1, inDir, segs, h);
-    for (const [d0, d1, dh] of doors) {
+    for (const [d0, d1, dh, sill = 0] of doors) {
       bx(d0, d1, F + dh, F + h, c0, c1, shade(C.hi, 0.97));
       for (const s of [-1, 1]) { const [k0, k1] = s > 0 ? [c1, c1 + 0.04] : [c0 - 0.04, c0]; bx(d0 - 0.09, d1 + 0.09, F + dh - 0.05, F + dh + 0.09, k0, k1, C.trim); }
+      if (sill) { // a window: solid wall up to the sill, with a ledge and skirting on the room side
+        bx(d0, d1, 0, F + sill, c0, c1, shade(C.lo, 0.98));
+        if (alongX) addBox(d0, d1, 0, F + sill, c0, c1, 'shop'); else addBox(c0, c1, 0, F + sill, d0, d1, 'shop');
+        const [k0, k1] = inDir > 0 ? [c1, c1 + 0.08] : [c0 - 0.08, c0], [q0, q1] = inDir > 0 ? [c1, c1 + 0.03] : [c0 - 0.03, c0];
+        bx(d0 - 0.06, d1 + 0.06, F + sill - 0.05, F + sill + 0.02, k0, k1, '#c9ced6'); bx(d0, d1, F, F + 0.12, q0, q1, C.trim);
+      }
     }
   }
   wallRun(true, M.z1, M.z1 + T, M.x0 - T, M.x1 + T, M.h, [[H.x0, H.x1, H.h]], -1);                            // south: opens onto the hallway
   wallRun(true, M.z0 - T, M.z0, M.x0 - T, M.x1 + T, M.h, [[SHOP.backDoor[0], SHOP.backDoor[1], 3.4]], 1);       // north: door to the back room
   faceDecor(true, M.z0 - T, M.z0, -1, [[B.x0, SHOP.backDoor[0]], [SHOP.backDoor[1], B.x1]], B.h);                 // ...and its back-room side
-  wallRun(false, M.x0 - T, M.x0, M.z0, M.z1, M.h, [], 1);                                                       // west
+  wallRun(false, M.x0 - T, M.x0, M.z0, M.z1, M.h, [[SHOP.win.z0, SHOP.win.z1, SHOP.win.head, SHOP.win.sill]], 1); // west, with the glass window
   wallRun(false, M.x1, M.x1 + T, M.z0, M.z1, M.h, [[SHOP.eastDoor[0], SHOP.eastDoor[1], 3.0]], -1);             // east: door out to the woods
   wallRun(false, H.x0 - H.t, H.x0, H.z0, H.z1, H.h, [], 1);                                                     // hallway
   wallRun(false, H.x1, H.x1 + H.t, H.z0, H.z1, H.h, [], -1);
@@ -4511,7 +4548,7 @@ let SHOP_NEAR = false;
   doorGarland(false, M.x1 - 0.1, SHOP.eastDoor[0] - 0.14, SHOP.eastDoor[1] + 0.14, F + 3.12, -1, 0, false); // east door
   doorGarland(true, H.z1 + 0.08, H.x0 - H.t / 2, H.x1 + H.t / 2, F + 2.88, 0, 1, true);                    // the hallway's mouth at the hut
   for (const [x, y, z, ry] of [[X - 6.2, F + 4.3, M.z0 + 0.03, 0], [X + 6.2, F + 4.3, M.z0 + 0.03, 0], [X - 4.6, F + 2.7, M.z1 - 0.03, Math.PI], [X + 4.6, F + 2.7, M.z1 - 0.03, Math.PI],
-    [M.x0 + 0.03, F + 3.4, -27.0, Math.PI / 2], [M.x0 + 0.03, F + 3.4, -37.6, Math.PI / 2], [M.x1 - 0.03, F + 3.8, SHOP.feat.z, -Math.PI / 2], [M.x1 - 0.03, F + 3.3, -26.4, -Math.PI / 2],
+    [M.x0 + 0.03, F + 3.4, -37.6, Math.PI / 2], [M.x1 - 0.03, F + 3.8, SHOP.feat.z, -Math.PI / 2], [M.x1 - 0.03, F + 3.3, -26.4, -Math.PI / 2],
     [B.x0 + 0.03, F + 2.9, -44.9, Math.PI / 2], [B.x1 - 0.03, F + 2.9, -44.9, -Math.PI / 2]]) wreath(LD, x, y, z, ry);
   wreath(LB, H.x0 + 0.03, F + 2.2, -13.0, Math.PI / 2); wreath(LB, H.x1 - 0.03, F + 2.2, -19.5, -Math.PI / 2);
   for (const [x, y, z, ry, r] of [[X - 8.6, F + 4.1, M.z1 - 0.04, Math.PI, 0.45], [X + 8.6, F + 4.1, M.z1 - 0.04, Math.PI, 0.45], [M.x0 + 0.04, F + 4.5, SHOP.feat.z, Math.PI / 2, 0.5],
@@ -4679,9 +4716,137 @@ let SHOP_NEAR = false;
     }
     const gm = new THREE.Mesh(mergeGeos(glass), new THREE.MeshBasicMaterial({ color: 0xcfe9ff, transparent: true, opacity: 0.13, depthWrite: false })); gm.renderOrder = 2; Z.add(gm); SHOP_DETAIL.push(gm);
   }
+  // ---- the "Coming soon!" window: breakable glass in the west wall, with a lit display behind it ----
+  {
+    const W = SHOP.win, N = SHOP.niche, zc = (W.z0 + W.z1) / 2, ys = F + W.sill, yh = F + W.head;
+    box(LB, N.x0 - 0.3, N.x0, 0, F + N.h, N.z0 - 0.3, N.z1 + 0.3, '#b9bec6'); addBox(N.x0 - 0.3, N.x0, 0, F + N.h, N.z0 - 0.3, N.z1 + 0.3, 'shop'); // back wall
+    for (const [z0, z1] of [[N.z0 - 0.3, N.z0], [N.z1, N.z1 + 0.3]]) { box(LB, N.x0, N.x1, 0, F + N.h, z0, z1, '#b9bec6'); addBox(N.x0, N.x1, 0, F + N.h, z0, z1, 'shop'); }
+    box(LB, N.x0 - 0.3, N.x1, F + N.h, F + N.h + 0.3, N.z0 - 0.3, N.z1 + 0.3, C.ceil); box(LB, N.x0 - 0.26, N.x1 - 0.04, F + N.h + 0.3, F + N.h + 0.38, N.z0 - 0.26, N.z1 + 0.26, C.snow);
+    box(LB, N.x0, N.x1, 0, ys, N.z0, N.z1, '#e3e6ea'); addBox(N.x0 - 0.3, N.x1, -0.3, ys, N.z0, N.z1, 'shopfloor'); // a display platform at sill height
+    box(LB, N.x0 + 0.15, N.x1 - 0.1, ys, ys + 0.012, N.z0 + 0.2, N.z1 - 0.2, '#9c1a20');
+    box(GB, N.x1 - 0.45, N.x1 - 0.15, F + N.h - 0.05, F + N.h - 0.02, N.z0 + 0.2, N.z1 - 0.2, '#fff3d6'); // a warm light just inside the glass
+    for (const z of [zc - 1.25, zc + 1.25]) { // two mystery items under sheets
+      const g = new THREE.LatheGeometry([[0.44, 0], [0.42, 0.06], [0.33, 0.45], [0.28, 0.9], [0.25, 1.15], [0.2, 1.32], [0.1, 1.42], [0.001, 1.45]].map(([r, y]) => new THREE.Vector2(r, y)), 20), p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), zz = p.getZ(i), k = 1 + 0.08 * Math.sin(Math.atan2(zz, x) * 7 + z) * (1 - y / 1.45); p.setX(i, x * k); p.setZ(i, zz * k); }
+      g.computeVertexNormals(); LB.push(part(g, '#e9e4da', [N.x0 + 0.95, ys + 0.01, z], [0, z, 0], [1, 1, 1], 0.03));
+    }
+    { const P = glowSign('?', 0.8, 1.0, '#ffd23f', null, '#fff6cc'); P.mesh.position.set(N.x0 + 0.01, F + 2.2, zc); P.mesh.rotation.y = Math.PI / 2; Z.add(P.mesh); SHOP_DETAIL.push(P.mesh); }
+    { const P = glowSign('Coming soon!', 4.6, 0.72, '#ffc93a', '#15171c', '#fff4c4'); P.mesh.position.set(M.x0 + 0.02, F + 3.78, zc); P.mesh.rotation.y = Math.PI / 2; Z.add(P.mesh); SHOP_DETAIL.push(P.mesh); }
+    const fw = 0.07; // the black frame round the glass
+    box(LB, W.x - 0.05, W.x + 0.05, ys, ys + fw, W.z0, W.z1, '#1a1c20'); box(LB, W.x - 0.05, W.x + 0.05, yh - fw, yh, W.z0, W.z1, '#1a1c20');
+    box(LB, W.x - 0.05, W.x + 0.05, ys, yh, W.z0, W.z0 + fw, '#1a1c20'); box(LB, W.x - 0.05, W.x + 0.05, ys, yh, W.z1 - fw, W.z1, '#1a1c20');
+    glassBuild(Z, fw);
+  }
   Z.add(meshOf(LB)); Z.add(meshOf(GB, MAT.glow));
   const ld = meshOf(LD), gd = meshOf(GD, MAT.glow); Z.add(ld, gd); SHOP_DETAIL.push(ld, gd);
 })();
+
+// ---- the breakable glass ----
+// A hard punch through it (a hand moving faster than 1.6 m/s in VR, or a click or tap within reach) shatters it:
+// shards fly and settle, everyone in the room hears it break, and it mends 45 s later once the display is empty.
+function glassBuild(Z, fw) {
+  const W = SHOP.win, F = DECK_Y, ys = F + W.sill, yh = F + W.head, zc = (W.z0 + W.z1) / 2, yc = (ys + yh) / 2, w = W.z1 - W.z0, h = yh - ys;
+  const glassMat = (o, side = THREE.DoubleSide) => new THREE.MeshBasicMaterial({ color: 0xc4ecff, transparent: true, opacity: o, side, depthWrite: false });
+  const toWorld = (pts) => { const g = new THREE.BufferGeometry(), a = new Float32Array(pts.length / 2 * 3); for (let i = 0, j = 0; i < pts.length; i += 2, j += 3) { a[j] = W.x; a[j + 1] = yc + pts[i + 1]; a[j + 2] = zc + pts[i]; } g.setAttribute('position', new THREE.BufferAttribute(a, 3)); g.computeBoundingSphere(); return g; };
+  GLASS.pane = new THREE.Mesh(new THREE.PlaneGeometry(w - 2 * fw, h - 2 * fw), glassMat(0.17)); GLASS.pane.position.set(W.x, yc, zc); GLASS.pane.rotation.y = Math.PI / 2; GLASS.pane.renderOrder = 3; Z.add(GLASS.pane);
+  const st = []; // soft slanted reflections, so it reads as glass
+  for (const [u, sw] of [[-2.0, 0.45], [-1.35, 0.14], [0.55, 0.65], [1.35, 0.18]]) { const b = -h / 2 + fw, t = h / 2 - fw, sh = 0.7; st.push(u, b, u + sw, b, u + sw + sh, t, u, b, u + sw + sh, t, u + sh, t); }
+  GLASS.streak = new THREE.Mesh(toWorld(st), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.09, side: THREE.DoubleSide, depthWrite: false })); GLASS.streak.renderOrder = 4; Z.add(GLASS.streak);
+  const rem = [], R = mulberry(77), u0 = -w / 2 + fw, u1 = w / 2 - fw, v0 = -h / 2 + fw, v1 = h / 2 - fw; // jagged pieces left in the frame once it breaks
+  const edge = (a0, b0, a1, b1, nu, nv) => { const L = Math.hypot(a1 - a0, b1 - b0), n = Math.max(2, Math.round(L / 0.3)); for (let i = 0; i < n; i++) { const a = i / n, b = (i + 1) / n, m = (a + b) / 2 + (R() - 0.5) * 0.4 / n, d = 0.05 + R() * R() * 0.45; rem.push(lerp(a0, a1, a), lerp(b0, b1, a), lerp(a0, a1, b), lerp(b0, b1, b), lerp(a0, a1, m) + nu * d, lerp(b0, b1, m) + nv * d); } };
+  edge(u0, v0, u1, v0, 0, 1); edge(u0, v1, u1, v1, 0, -1); edge(u0, v0, u0, v1, 1, 0); edge(u1, v0, u1, v1, -1, 0);
+  for (const [cu, cv, su, sv] of [[u0, v0, 1, 1], [u1, v0, -1, 1], [u0, v1, 1, -1], [u1, v1, -1, -1]]) rem.push(cu, cv, cu + su * (0.3 + R() * 0.4), cv, cu, cv + sv * (0.3 + R() * 0.4));
+  GLASS.rem = new THREE.Mesh(toWorld(rem), glassMat(0.32)); GLASS.rem.visible = false; GLASS.rem.renderOrder = 3; Z.add(GLASS.rem);
+  const tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0.55, 0, -0.5, -0.35, 0, 0.45, -0.45, 0]), 3));
+  GLASS.im = new THREE.InstancedMesh(tri, glassMat(0.55), 72); GLASS.im.count = 0; GLASS.im.visible = false; GLASS.im.frustumCulled = false; GLASS.im.renderOrder = 3; Z.add(GLASS.im);
+  for (let i = 0; i < 72; i++) GLASS.S.push({ p: new THREE.Vector3(), v: new THREE.Vector3(), q: new THREE.Quaternion(), w: new THREE.Vector3(), s: new THREE.Vector3(), age: 0, life: 0, rest: false });
+  GLASS.col = addBox(W.x - 0.05, W.x + 0.05, ys, yh, W.z0, W.z1, 'glass');
+}
+function glassBreak(px, py, pz, dx, dy, dz, mine) {
+  if (!GLASS.intact || !GLASS.pane || ![px, py, pz, dx, dy, dz].every(Number.isFinite)) return false;
+  const W = SHOP.win, F = DECK_Y, ys = F + W.sill, yh = F + W.head, d = new THREE.Vector3(dx, dy, dz);
+  if (d.lengthSq() < 1e-6) d.set(-1, 0, 0); d.normalize(); if (Math.abs(d.x) < 0.35) { d.x = d.x < 0 ? -0.35 : 0.35; d.normalize(); }
+  GLASS.intact = false; GLASS.brokeAt = nowMs() / 1000; GLASS.col.y0 = GLASS.col.y1 = -100; // nothing in the way any more
+  GLASS.pane.visible = GLASS.streak.visible = false; GLASS.rem.visible = true;
+  const n = GLASS.S.length;
+  for (let i = 0; i < n; i++) {
+    const S = GLASS.S[i], near = i < n * 0.6;
+    const y = near ? clamp(py + gauss() * 0.4, ys + 0.06, yh - 0.06) : rand(ys + 0.06, yh - 0.06), z = near ? clamp(pz + gauss() * 0.55, W.z0 + 0.06, W.z1 - 0.06) : rand(W.z0 + 0.06, W.z1 - 0.06);
+    const k = Math.random() < 0.7 ? rand(1.0, 3.6) : -rand(0.2, 0.9); // most fly the way it was hit, a few drop back toward you
+    S.p.set(W.x, y, z); S.v.set(d.x * k, d.y * k * 0.5 + rand(-0.3, 1.4) + (y - py) * rand(0.2, 0.9), d.z * k + (z - pz) * rand(0.6, 1.8));
+    S.q.setFromEuler(_ge.set(rand(0, TAU), rand(0, TAU), rand(0, TAU))); S.w.set(rand(-9, 9), rand(-9, 9), rand(-9, 9));
+    const sz = near ? rand(0.05, 0.14) : rand(0.09, 0.24); S.s.set(sz * rand(0.7, 1.3), sz * rand(0.7, 1.3), 1);
+    S.age = 0; S.life = rand(5, 7.5); S.rest = false;
+  }
+  GLASS.live = n; GLASS.im.count = n; GLASS.im.visible = true;
+  if (me.zone === 'hub') sfx.shatter(_gp.set(px, py, pz));
+  if (mine) { GLASS.seq++; const r2 = v => Math.round(v * 100) / 100; netSet({ gl: [GLASS.seq, r2(px), r2(py), r2(pz), r2(d.x), r2(d.y), r2(d.z)] }); }
+  return true;
+}
+function glassRepair() {
+  const W = SHOP.win;
+  GLASS.intact = true; GLASS.fade = 0; GLASS.col.y0 = DECK_Y + W.sill; GLASS.col.y1 = DECK_Y + W.head;
+  GLASS.pane.visible = GLASS.streak.visible = true; GLASS.pane.material.opacity = GLASS.streak.material.opacity = 0; GLASS.rem.visible = false;
+  if (me.zone === 'hub') sfx.shimmer(_gp.set(W.x, DECK_Y + 1.8, (W.z0 + W.z1) / 2));
+}
+function glassOccupied() { // is anyone standing in the display? Then it waits before mending
+  const N = SHOP.niche, inside = (x, z) => x > N.x0 - 0.3 && x < SHOP.win.x + 0.35 && z > N.z0 - 0.1 && z < N.z1 + 0.1;
+  if (me.zone === 'hub' && inside(me.headWorld.x, me.headWorld.z)) return true;
+  for (const R of remotes.values()) if (R.zone === 'hub' && R.head && inside(R.head.x, R.head.z)) return true;
+  return false;
+}
+function glassPunch(at) { // a click or tap without a headset: punch the glass if it's within reach
+  if (!GLASS.intact || me.zone !== 'hub') return false;
+  const W = SHOP.win, F = DECK_Y; _gray.setFromCamera(at, camera); const o = _gray.ray.origin, d = _gray.ray.direction;
+  if (Math.abs(d.x) < 1e-4) return false; const k = (W.x - o.x) / d.x; if (k < 0 || k > 2.6) return false;
+  const y = o.y + d.y * k, z = o.z + d.z * k;
+  if (y < F + W.sill || y > F + W.head || z < W.z0 || z > W.z1) return false;
+  return glassBreak(W.x, y, z, d.x, d.y, d.z, true);
+}
+function updateGlass(dt) {
+  if (!GLASS.pane) return;
+  const W = SHOP.win, N = SHOP.niche, F = DECK_Y, ys = F + W.sill, yh = F + W.head, now = nowMs() / 1000, inVR = renderer.xr.isPresenting;
+  const nearWin = me.zone === 'hub' && Math.abs(me.headWorld.x - W.x) < 3.2 && me.headWorld.z > W.z0 - 2.5 && me.headWorld.z < W.z1 + 2.5;
+  for (let h = 0; h < 2; h++) { // VR: a fist moving fast through the glass breaks it; a gentle touch just knocks
+    const c = me.handWorld[h], p = GLASS.prev[h];
+    if (inVR && nearWin && GLASS.intact && GLASS.hasPrev[h] && dt > 0) {
+      const wx = W.x + 0.06;
+      if (p.x > wx && c.x <= wx) {
+        const k = (p.x - wx) / (p.x - c.x), y = p.y + (c.y - p.y) * k, z = p.z + (c.z - p.z) * k, sp = p.distanceTo(c) / dt;
+        if (y > ys && y < yh && z > W.z0 && z < W.z1) {
+          if (sp > 1.6) { glassBreak(W.x, y, z, c.x - p.x, c.y - p.y, c.z - p.z, true); haptic(h, 1, 140); }
+          else if (now > GLASS.knockT) { GLASS.knockT = now + 0.3; sfx.knock(_gp.set(W.x, y, z)); haptic(h, 0.35, 25); }
+        }
+      }
+    }
+    p.copy(c); GLASS.hasPrev[h] = inVR;
+  }
+  if (!GLASS.intact && now - GLASS.brokeAt > GLASS.REPAIR && !glassOccupied()) glassRepair();
+  if (GLASS.intact && GLASS.fade < 1) { GLASS.fade = Math.min(1, GLASS.fade + dt * 1.4); GLASS.pane.material.opacity = 0.17 * GLASS.fade; GLASS.streak.material.opacity = 0.09 * GLASS.fade; }
+  if (!GLASS.live) return;
+  let alive = 0; const mx = SHOP.main.x0;
+  for (let i = 0; i < GLASS.S.length; i++) { // shards fly, bounce and settle, then shrink away
+    const S = GLASS.S[i]; S.age += dt;
+    if (S.age >= S.life) { _gm.makeScale(0, 0, 0); GLASS.im.setMatrixAt(i, _gm); continue; }
+    alive++;
+    if (!S.rest) {
+      S.v.y -= 9.8 * dt; S.p.addScaledVector(S.v, dt);
+      const inside = S.p.x < W.x, fl = (inside ? ys : F) + 0.012;
+      if (inside) { // the display box keeps them in
+        if (S.p.x < N.x0 + 0.03) { S.p.x = N.x0 + 0.03; S.v.x *= -0.3; }
+        if (S.p.z < N.z0 + 0.03) { S.p.z = N.z0 + 0.03; S.v.z *= -0.3; } else if (S.p.z > N.z1 - 0.03) { S.p.z = N.z1 - 0.03; S.v.z *= -0.3; }
+      } else if (S.p.x < mx + 0.03 && S.p.y < ys + 0.02) { S.p.x = mx + 0.03; S.v.x = Math.abs(S.v.x) * 0.3; } // off the wall below the window
+      if (S.p.y < fl) {
+        S.p.y = fl; S.v.y = S.v.y < -0.6 ? -S.v.y * 0.25 : 0; S.v.x *= 0.5; S.v.z *= 0.5; S.w.multiplyScalar(0.4);
+        if (!S.v.y && Math.hypot(S.v.x, S.v.z) < 0.15) { S.rest = true; S.q.setFromEuler(_ge.set(-Math.PI / 2, 0, rand(0, TAU))); }
+      }
+      if (!S.rest) { _gq.setFromEuler(_ge.set(S.w.x * dt, S.w.y * dt, S.w.z * dt)); S.q.multiply(_gq); }
+    }
+    _gs.copy(S.s).multiplyScalar(Math.min(1, (S.life - S.age) / 0.8)); _gm.compose(S.p, S.q, _gs); GLASS.im.setMatrixAt(i, _gm);
+  }
+  GLASS.im.instanceMatrix.needsUpdate = true;
+  if (!alive) { GLASS.live = 0; GLASS.im.visible = false; }
+}
 
 // ---- display mannequins: the Santa set floats above its snow, the golden set stands on its candy ----
 function shopDisplay(o) {
@@ -4694,6 +4859,7 @@ shopDisplay({ x: SHOP.gold.x, z: SHOP.gold.z, s: 1.35, hy: DECK_Y + 0.36 + 1.35 
   color: colorIdx('Gold'), cos: { hat: 'crown' } });
 
 function updateShop(dt, t) {
+  updateGlass(dt);
   const hx = me.headWorld.x, hz = me.headWorld.z, inHub = me.zone === 'hub';
   SHOP_IN += ((started && inHub && inShopInside(hx, hz) ? 1 : 0) - SHOP_IN) * Math.min(1, dt * 3);
   const atDoor = Math.hypot(hx - (SHOP.main.x1 + SHOP.main.t), hz - SHOP.feat.z) < 9, inHut = Math.abs(hx) < 10 && Math.abs(hz) < 10;
@@ -4774,7 +4940,7 @@ renderer.setAnimationLoop(() => {
 });
 initNet(); initCloud();
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { for (const p of ALL_PANELS) p.dirty = true; for (const R of remotes.values()) R.av.tagText = '\u0000'; });
-window.__dh = { me, G, net, remotes, get profile() { return profile; }, set profile(p) { profile = sanitizeProfile(p); profileChanged(); }, request, teleportTo, beginPlay, SPAWN, ORIGIN, HALL, shop, comp, UI, PANELS, ALL_PANELS, compType, compEnter, compOpt, shopAction, shopItems, RETIRED_COS, SHOP, SHOP_SETS, SHOP_PANELS, SHOP_AV, bundleBuy, bundleCost, inShopInside, get shopIn() { return SHOP_IN; }, joinCode, joinPublic, goSolo, music, TRACKS, rig, camera, renderer, scene, inp, hostNow, netPeers, roleOf, GU, voice, voiceEnable, voiceDisable, voiceAskSoon, voiceCanAsk, toggleMute, quickChat, PN, navDir, collideXZ, BOTS, botsTick, navGrid, hubSpots, clearAt, LIFTS, LAB, LAB_CANDY, CANDY_SETS, liftPhase, zoneAt, queryColl, COLL, LIGHT_SPOTS, CANDY_SPOTS, THREE, SBX, sbxSpawn, sbxClear, NPC, NPC_JOINTS, updateSandbox, npcSim, npcContacts, npcDraw, fxUpdate, npcSeams, npcSleep, get myRide() { return myRide; }, setPaused: v => { paused = v; } };
+window.__dh = { me, G, net, remotes, get profile() { return profile; }, set profile(p) { profile = sanitizeProfile(p); profileChanged(); }, request, teleportTo, beginPlay, SPAWN, ORIGIN, HALL, shop, comp, UI, PANELS, ALL_PANELS, compType, compEnter, compOpt, shopAction, shopItems, RETIRED_COS, GLASS, glassBreak, glassPunch, glassRepair, renderSfx, SHOP, SHOP_SETS, SHOP_PANELS, SHOP_AV, bundleBuy, bundleCost, inShopInside, get shopIn() { return SHOP_IN; }, joinCode, joinPublic, goSolo, music, TRACKS, rig, camera, renderer, scene, inp, hostNow, netPeers, roleOf, GU, voice, voiceEnable, voiceDisable, voiceAskSoon, voiceCanAsk, toggleMute, quickChat, PN, navDir, collideXZ, BOTS, botsTick, navGrid, hubSpots, clearAt, LIFTS, LAB, LAB_CANDY, CANDY_SETS, liftPhase, zoneAt, queryColl, COLL, LIGHT_SPOTS, CANDY_SPOTS, THREE, SBX, sbxSpawn, sbxClear, NPC, NPC_JOINTS, updateSandbox, npcSim, npcContacts, npcDraw, fxUpdate, npcSeams, npcSleep, get myRide() { return myRide; }, setPaused: v => { paused = v; } };
 setTimeout(() => beginPlay(), 300); // no title menu: the game starts straight away (and goes into VR on a headset)
 
 </script>
