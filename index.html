@@ -4315,13 +4315,13 @@ const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) * 1.15
 const colorIdx = name => Math.max(0, COLORS.findIndex(c => c[0] === name));
 const SHOP_SETS = [
   { name: 'SANTA SET', items: [['c', colorIdx('Blood Moon')], ['k', 'xmas'], ['k', 'beard'], ['k', 'belt']], msg: '' },
-  { name: 'GOLDEN SET', items: [['c', colorIdx('Gold')], ['k', 'crown']], msg: '' },
+  { name: 'GOLDEN SET', items: [['c', colorIdx('Gold')], ['k', 'crown']], price: 2000, msg: '' }, // a set price: 2000 for the lot
 ];
 const bundleOwned = ([k, v]) => profile.owned[k].includes(v);
 const bundleOn = ([k, v]) => k === 'c' ? profile.color === v : profile.eq[COS_BY_ID[v][2]] === v;
 const bundleName = ([k, v]) => k === 'c' ? COLORS[v][0] + ' colour' : COS_BY_ID[v][1];
 const bundlePrice = ([k, v]) => k === 'c' ? COLORS[v][2] : COS_BY_ID[v][3];
-const bundleCost = S => S.items.reduce((a, it) => a + (bundleOwned(it) ? 0 : bundlePrice(it)), 0);
+const bundleCost = S => S.price ? (S.items.every(bundleOwned) ? 0 : S.price) : S.items.reduce((a, it) => a + (bundleOwned(it) ? 0 : bundlePrice(it)), 0);
 function bundleBuy(S) { // buys whatever part of the set you don't own yet, then puts the whole set on
   const cost = bundleCost(S), lose = S.items.map(([k, v]) => k === 'k' ? retiredLoss(COS_BY_ID[v][2], v) : '').find(Boolean);
   if (lose && cost <= profile.candy && !S.confirm) { S.confirm = true; S.msg = 'Press again: your ' + lose + ' comes off for good'; sfx.deny(); clearTimeout(S.tm); S.tm = setTimeout(() => { S.msg = ''; S.confirm = false; uiDirty(); }, 4000); uiDirty(); return; }
@@ -4344,7 +4344,7 @@ function bundleSign(S) {
     S.items.forEach((it, i) => {
       const own = bundleOwned(it), y = 100 + i * 31;
       ctx.fillStyle = PAL.ink; fitText(ctx, bundleName(it), 42, y, 300, 23, 600, FONT_UI, 'left');
-      ctx.fillStyle = own ? PAL.lime : PAL.gold; fitText(ctx, own ? 'OWNED' : String(bundlePrice(it)), P.cw - 42, y, 130, 23, 800, FONT_UI, 'right');
+      ctx.fillStyle = own ? PAL.lime : PAL.gold; fitText(ctx, own ? 'OWNED' : S.price ? '' : String(bundlePrice(it)), P.cw - 42, y, 130, 23, 800, FONT_UI, 'right'); // a set price: no per-item prices
     });
     const cost = bundleCost(S), wearing = S.items.every(bundleOn);
     if (S.msg) { ctx.fillStyle = /^(Need|Press again)/.test(S.msg) ? PAL.acc : PAL.lime; fitText(ctx, S.msg, P.cw / 2, 238, P.cw - 60, 22, 700); }
