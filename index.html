@@ -3692,7 +3692,7 @@ let SPOTS = null;
 function hubSpots() { // places worth a visit: [standX, standZ, lookX, lookZ]
   if (SPOTS) return SPOTS;
   return SPOTS = {
-    hut: [[-6.9, 0, -8.5, 0], [6.9, 0, 8.5, 0], [-1.8, 7.3, -1.8, 9], [2.5, 7.3, 2.5, 9], [0, 1, 0, 9]], // jukebox, computer, game board, monster cam, middle
+    hut: [[-6.9, 0, -8.5, 0], [-6.6, -1.95, -8.72, -1.95], [6.9, 0, 8.5, 0], [-1.8, 7.3, -1.8, 9], [2.5, 7.3, 2.5, 9], [0, 1, 0, 9]], // jukebox, computer, game board, monster cam, middle
     places: [[18, -20.3, 18, -19], [22.8, -23.3, 22.8, -22], [25.2, -20.3, 25.2, -19], [27.6, -17.3, 27.6, -16], [13.8, -20, 24, -20], [34.2, -20, 24, -20], // graveyard
       [-24, 16, -21, 16], [-27.7, 16, -24, 16], [-20.3, 16, -24, 16], [20, 26, 20, 29], [20, 22.8, 20, 26], [20, 29.2, 20, 26], // both cabins, inside and at the doors
       ...SHOP_SPOTS], // the hallway and the candy shop
@@ -4879,6 +4879,118 @@ function updateShop(dt, t) {
   for (const h of SHOP_SPIN) h.rotation.y = t * 0.6 + h.userData.ph;
 }
 
+// ===== 87_mirror.js =====
+// ---------- the mirror beside the jukebox ----------
+// A real reflection. Whenever the glass is in view, the scene is drawn again from your eye reflected in it, through a
+// frustum that just fits the part of the glass you can see (so only what shows in the mirror gets drawn, and nothing
+// behind the glass). In VR this happens once for each eye, so the reflection has depth; from across the hut both eyes
+// share one. It shows your own avatar, the one other players see, with your body, face, hands and cosmetics, and leaves
+// out your first-person hands and screen overlays.
+const MIRROR = (() => {
+  const F = DECK_Y, X = -8.72, Z0 = -2.75, Z1 = -1.15, Y0 = F + 0.12, Y1 = F + 2.72; // the glass faces east, into the hut
+  const Zc = (Z0 + Z1) / 2, Yc = (Y0 + Y1) / 2, W = Z1 - Z0, H = Y1 - Y0;
+  const L = [], GL = [], wood = '#4a2c1c', gold = '#d9b44a', fw = 0.1;
+  // a dark wooden frame with a gold edge, a back board, feet, and a little garland with a bow on top
+  L.push(part(new THREE.BoxGeometry(0.1, H + 2 * fw, W + 2 * fw), '#2e1b12', [X - 0.06, Yc, Zc]));
+  for (const [y, h] of [[Y0 - fw / 2, fw], [Y1 + fw / 2, fw]]) L.push(part(new THREE.BoxGeometry(0.13, h, W + 2 * fw), wood, [X - 0.04, y, Zc], [0, 0, 0], [1, 1, 1], 0.06));
+  for (const z of [Z0 - fw / 2, Z1 + fw / 2]) L.push(part(new THREE.BoxGeometry(0.13, H, fw), wood, [X - 0.04, Yc, z], [0, 0, 0], [1, 1, 1], 0.06));
+  for (const [y, h] of [[Y0 + 0.012, 0.024], [Y1 - 0.012, 0.024]]) L.push(part(new THREE.BoxGeometry(0.03, h, W), gold, [X + 0.012, y, Zc]));
+  for (const z of [Z0 + 0.012, Z1 - 0.012]) L.push(part(new THREE.BoxGeometry(0.03, H, 0.024), gold, [X + 0.012, Yc, z]));
+  for (const z of [Z0 + 0.12, Z1 - 0.12]) L.push(part(new THREE.BoxGeometry(0.44, 0.08, 0.14), wood, [X - 0.04, F + 0.04, z]));
+  for (let i = 0; i <= 12; i++) { const z = lerp(Z0 - 0.05, Z1 + 0.05, i / 12), sag = Math.sin(Math.PI * i / 12) * 0.12; L.push(part(new THREE.IcosahedronGeometry(0.075, 0), i % 3 ? '#1d5a2c' : '#2b7340', [X - 0.02, Y1 + fw + 0.02 - sag, z], [i, i * 2, 0], [1, 1, 1], 0.2)); if (i % 3 === 1) GL.push(part(new THREE.OctahedronGeometry(0.025, 0), i % 2 ? '#ff5a5a' : '#ffe9a8', [X + 0.05, Y1 + fw + 0.02 - sag, z])); }
+  for (const s of [-1, 1]) L.push(part(new THREE.SphereGeometry(0.07, 8, 6), '#d0202a', [X + 0.02, Y1 + fw + 0.06, Zc + s * 0.08], [s * 0.5, 0, 0], [0.5, 0.8, 1.4]));
+  L.push(part(new THREE.BoxGeometry(0.06, 0.06, 0.06), '#a3141f', [X + 0.03, Y1 + fw + 0.06, Zc]));
+  ZONES.hub.add(meshOf(L)); ZONES.hub.add(meshOf(GL, MAT.glow));
+  addBox(X - 0.3, X + 0.06, 0, Y1 + fw, Z0 - fw, Z1 + fw, 'mirror');
+
+  // The reflection is drawn into a texture only as big as the glass looks on screen, and only for the part of the glass
+  // you can see: sharp when you lean in to look at your face, cheap when it is small and far away.
+  const RTW = 1024, RTH = 1024;
+  const rt = new THREE.WebGLRenderTarget(RTW, RTH, { samples: 4, colorSpace: THREE.SRGBColorSpace }); // sRGB storage: no banding in the dark night colours
+  rt.texture.colorSpace = THREE.SRGBColorSpace; rt.scissorTest = true;
+  const mat = new THREE.ShaderMaterial({
+    fog: true,
+    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { tex: { value: null }, texMat: { value: new THREE.Matrix4() }, uvBox: { value: new THREE.Vector4(0, 0, 1, 1) }, live: { value: 0 } }]),
+    vertexShader: [
+      '#include <fog_pars_vertex>', 'uniform mat4 texMat; varying vec4 vUv; varying float vY;',
+      'void main() {', '  vec4 w = modelMatrix * vec4(position, 1.0); vY = w.y; vUv = texMat * w;', '  vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;', '  #include <fog_vertex>', '}'].join('\n'),
+    fragmentShader: [
+      '#include <fog_pars_fragment>', 'uniform sampler2D tex; uniform vec4 uvBox; uniform float live; varying vec4 vUv; varying float vY;',
+      'void main() {',
+      '  if (live > 0.5) {', // the reflection already has the fog of the whole path in it
+      '    gl_FragColor = vec4(texture2D(tex, clamp(vUv.xy / vUv.w, uvBox.xy, uvBox.zw)).rgb * 0.95 + vec3(0.01, 0.013, 0.018), 1.0);',
+      '    #include <colorspace_fragment>',
+      '  } else {', // too far away to matter: dark glass with a soft sheen
+      '    gl_FragColor = vec4(mix(vec3(0.05, 0.06, 0.08), vec3(0.22, 0.25, 0.3), clamp((vY - 0.3) / 2.6, 0.0, 1.0)), 1.0);',
+      '    #include <colorspace_fragment>',
+      '    #include <fog_fragment>',
+      '  }', '}'].join('\n'),
+  });
+  mat.uniforms.tex.value = rt.texture;
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(W, H), mat);
+  glass.position.set(X, Yc, Zc); glass.rotation.y = Math.PI / 2; ZONES.hub.add(glass);
+  const vcam = new THREE.PerspectiveCamera(); vcam.matrixAutoUpdate = false; vcam.matrixWorldAutoUpdate = false;
+  vcam.layers.set(0); vcam.layers.enable(LOCAL_LAYER); // your own avatar lives on its own layer, which your eyes skip
+  const BIAS = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1), SCALE = new THREE.Matrix4(), PV = new THREE.Matrix4();
+  const vr = new THREE.Vector3(0, 0, 1), vu = new THREE.Vector3(0, 1, 0), vn = new THREE.Vector3(-1, 0, 0), eye = new THREE.Vector3(), mid = new THREE.Vector3(X, Yc, Zc), hidden = [], bufSize = new THREE.Vector2();
+  const QUAD = [[Y0, Z0], [Y0, Z1], [Y1, Z1], [Y1, Z0]];
+  const seen = cam => { // the part of the glass inside this eye's view: its rectangle on the glass, and its size on screen
+    PV.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); const e = PV.elements;
+    let poly = QUAD.map(([y, z]) => [e[0] * X + e[4] * y + e[8] * z + e[12], e[1] * X + e[5] * y + e[9] * z + e[13], e[2] * X + e[6] * y + e[10] * z + e[14], e[3] * X + e[7] * y + e[11] * z + e[15], y, z]);
+    for (let p = 0; p < 5 && poly.length; p++) { // clip against the left, right, bottom, top and near planes
+      const out = [], D = v => p === 0 ? v[3] + v[0] : p === 1 ? v[3] - v[0] : p === 2 ? v[3] + v[1] : p === 3 ? v[3] - v[1] : v[3] + v[2];
+      for (let i = 0; i < poly.length; i++) {
+        const a = poly[i], b = poly[(i + 1) % poly.length], da = D(a), db = D(b);
+        if (da >= 0) out.push(a);
+        if ((da >= 0) !== (db >= 0)) { const t = da / (da - db); out.push(a.map((v, k) => v + (b[k] - v) * t)); }
+      }
+      poly = out;
+    }
+    if (poly.length < 3) return null;
+    let ya = 1e9, yb = -1e9, za = 1e9, zb = -1e9, xa = 1e9, xb = -1e9, sa = 1e9, sb = -1e9;
+    for (const v of poly) { ya = Math.min(ya, v[4]); yb = Math.max(yb, v[4]); za = Math.min(za, v[5]); zb = Math.max(zb, v[5]); const nx = v[0] / v[3], ny = v[1] / v[3]; xa = Math.min(xa, nx); xb = Math.max(xb, nx); sa = Math.min(sa, ny); sb = Math.max(sb, ny); }
+    const m = 0.03; // a little spare round the edges
+    return { ya: Math.max(Y0, ya - m), yb: Math.min(Y1, yb + m), za: Math.max(Z0, za - m), zb: Math.min(Z1, zb + m), nw: xb - xa, nh: sb - sa };
+  };
+  const hideFirstPerson = () => { // your first-person hands, torch and screen overlays stay out of the reflection
+    const add = o => { if ((o.isMesh || o.isSprite) && o.visible) { o.visible = false; hidden.push(o); } };
+    camera.traverse(add); fp.g[0].traverse(add); fp.g[1].traverse(add);
+  };
+  const M = { X, Z0, Z1, Y0, Y1, glass, rt, vcam, renders: 0, last: null };
+  let shared = -1; // the frame whose reflection both eyes share, when the mirror is far off
+  glass.onBeforeRender = (r, scene, cam) => {
+    eye.setFromMatrixPosition(cam.matrixWorld);
+    const d = eye.x - X, dist = eye.distanceTo(mid), live = cam !== camCam && d > 0.03 && dist < 40 && !(SHOP_IN && eye.z < -18); // not for the monster cam on the TV, nor from deep in the shop, where walls hide it
+    if (live && dist > 10 && r.info.render.frame === shared) return; // far off, the second eye reuses the first eye's reflection: half the work, and the depth difference is too small to see
+    const S = live && seen(cam);
+    mat.uniforms.live.value = S ? 1 : 0;
+    if (!S) return;
+    // the texture's size follows the glass's size on screen (per eye in VR)
+    const vp = cam.viewport || r.getDrawingBufferSize(bufSize), vw = cam.viewport ? vp.z : vp.x, vh = cam.viewport ? vp.w : vp.y;
+    if (vw < 2 || vh < 2) { mat.uniforms.live.value = 0; return; } // an eye with nothing to show
+    const q = r.xr.isPresenting ? 0.85 : 1, w = Math.min(RTW, Math.max(32, Math.ceil(S.nw / 2 * vw * q))), h = Math.min(RTH, Math.max(32, Math.ceil(S.nh / 2 * vh * q)));
+    rt.viewport.set(0, 0, w, h); rt.scissor.set(0, 0, w, h);
+    // your eye reflected in the glass, looking back through the part of it you can see: the near plane is the glass itself
+    vcam.projectionMatrix.makePerspective(S.za - eye.z, S.zb - eye.z, S.yb - eye.y, S.ya - eye.y, d, Math.max(d + 1, scene.fog ? scene.fog.far : 60)); // past the fog, all is sky colour anyway
+    vcam.projectionMatrixInverse.copy(vcam.projectionMatrix).invert();
+    vcam.matrixWorld.makeBasis(vr, vu, vn).setPosition(X - d, eye.y, eye.z);
+    vcam.matrixWorldInverse.copy(vcam.matrixWorld).invert();
+    glass.visible = false; hideFirstPerson();
+    const rt0 = r.getRenderTarget(), xr = r.xr.enabled, sh = r.shadowMap.autoUpdate, au = scene.matrixWorldAutoUpdate;
+    r.xr.enabled = false; r.shadowMap.autoUpdate = false; scene.matrixWorldAutoUpdate = false; // the frame's own render has just updated every matrix
+    r.setRenderTarget(rt); r.state.buffers.depth.setMask(true); if (r.autoClear === false) r.clear();
+    r.render(scene, vcam);
+    r.xr.enabled = xr; r.shadowMap.autoUpdate = sh; scene.matrixWorldAutoUpdate = au; r.setRenderTarget(rt0);
+    if (cam.viewport !== undefined) r.state.viewport(cam.viewport);
+    for (const o of hidden) o.visible = true; hidden.length = 0; glass.visible = true;
+    SCALE.makeScale(w / RTW, h / RTH, 1);
+    mat.uniforms.texMat.value.multiplyMatrices(SCALE, BIAS).multiply(vcam.projectionMatrix).multiply(vcam.matrixWorldInverse);
+    mat.uniforms.uvBox.value.set(0.5 / RTW, 0.5 / RTH, (w - 0.5) / RTW, (h - 0.5) / RTH);
+    M.renders++; M.last = [w, h]; shared = r.xr.isPresenting ? r.info.render.frame : -1;
+  };
+  return M;
+})();
+
 // ===== 90_main.js =====
 // ---------- main loop ----------
 const SHOP_SKY = new THREE.Color(0xe9eef6), SHOP_GND = new THREE.Color(0x9a9ea6);
@@ -4940,7 +5052,7 @@ renderer.setAnimationLoop(() => {
 });
 initNet(); initCloud();
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { for (const p of ALL_PANELS) p.dirty = true; for (const R of remotes.values()) R.av.tagText = '\u0000'; });
-window.__dh = { me, G, net, remotes, get profile() { return profile; }, set profile(p) { profile = sanitizeProfile(p); profileChanged(); }, request, teleportTo, beginPlay, SPAWN, ORIGIN, HALL, shop, comp, UI, PANELS, ALL_PANELS, compType, compEnter, compOpt, shopAction, shopItems, RETIRED_COS, GLASS, glassBreak, glassPunch, glassRepair, renderSfx, SHOP, SHOP_SETS, SHOP_PANELS, SHOP_AV, bundleBuy, bundleCost, inShopInside, get shopIn() { return SHOP_IN; }, joinCode, joinPublic, goSolo, music, TRACKS, rig, camera, renderer, scene, inp, hostNow, netPeers, roleOf, GU, voice, voiceEnable, voiceDisable, voiceAskSoon, voiceCanAsk, toggleMute, quickChat, PN, navDir, collideXZ, BOTS, botsTick, navGrid, hubSpots, clearAt, LIFTS, LAB, LAB_CANDY, CANDY_SETS, liftPhase, zoneAt, queryColl, COLL, LIGHT_SPOTS, CANDY_SPOTS, THREE, SBX, sbxSpawn, sbxClear, NPC, NPC_JOINTS, updateSandbox, npcSim, npcContacts, npcDraw, fxUpdate, npcSeams, npcSleep, get myRide() { return myRide; }, setPaused: v => { paused = v; } };
+window.__dh = { me, G, net, remotes, get profile() { return profile; }, set profile(p) { profile = sanitizeProfile(p); profileChanged(); }, request, teleportTo, beginPlay, SPAWN, ORIGIN, HALL, shop, comp, UI, PANELS, ALL_PANELS, compType, compEnter, compOpt, shopAction, shopItems, RETIRED_COS, GLASS, glassBreak, glassPunch, glassRepair, renderSfx, MIRROR, meAvatar, SHOP, SHOP_SETS, SHOP_PANELS, SHOP_AV, bundleBuy, bundleCost, inShopInside, get shopIn() { return SHOP_IN; }, joinCode, joinPublic, goSolo, music, TRACKS, rig, camera, renderer, scene, inp, hostNow, netPeers, roleOf, GU, voice, voiceEnable, voiceDisable, voiceAskSoon, voiceCanAsk, toggleMute, quickChat, PN, navDir, collideXZ, BOTS, botsTick, navGrid, hubSpots, clearAt, LIFTS, LAB, LAB_CANDY, CANDY_SETS, liftPhase, zoneAt, queryColl, COLL, LIGHT_SPOTS, CANDY_SPOTS, THREE, SBX, sbxSpawn, sbxClear, NPC, NPC_JOINTS, updateSandbox, npcSim, npcContacts, npcDraw, fxUpdate, npcSeams, npcSleep, get myRide() { return myRide; }, setPaused: v => { paused = v; } };
 setTimeout(() => beginPlay(), 300); // no title menu: the game starts straight away (and goes into VR on a headset)
 
 </script>
