@@ -223,6 +223,9 @@ const COSMETICS = [ // id, name, slot, price
   ['beard', 'Santa Beard', 'face', 250], ['belt', 'Santa Belt', 'badge', 300],
 ];
 const COS_BY_ID = Object.fromEntries(COSMETICS.map(c => [c[0], c]));
+// Items taken out of the shop. A player who is wearing one keeps it on, and everyone still sees it on them,
+// but nobody can buy it any more, and once it comes off it's gone from their wardrobe.
+const RETIRED_COS = new Set(['videobadge']);
 const SIZES = [['Tiny', 0.6, 150], ['Small', 0.8, 60], ['Normal', 1, 0], ['Big', 1.2, 60], ['Giant', 1.4, 150]];
 const MONSTERS = [ // name, power, scale, cooldown s
   ['Stalker', 'Sprint burst', 1.2, 9], ['Shade', 'Cloak: nearly invisible', 1.05, 14], ['Creep', 'Pounce leap', 0.85, 6],
@@ -3869,10 +3872,10 @@ function bgPanel(ctx, P, col = PAL.bg) { ctx.fillStyle = col; rr(ctx, 0, 0, P.cw
 const mmss = ms => { ms = Math.max(0, ms); const s = Math.ceil(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 
 // ----- shop -----
-const shop = { tab: 'c', sel: 0, msg: '' };
+const shop = { tab: 'c', sel: 0, msg: '', confirm: '' };
 function shopItems(tab = shop.tab) {
   if (tab === 'c') return COLORS.map((c, i) => ({ kind: 'c', i, name: c[0], price: c[2], hex: c[1], owned: profile.owned.c.includes(i), on: profile.color === i }));
-  if (tab === 'k') return COSMETICS.map((c, i) => ({ kind: 'k', i, id: c[0], name: c[1], slot: c[2], price: c[3], owned: profile.owned.k.includes(c[0]), on: profile.eq[c[2]] === c[0] }));
+  if (tab === 'k') return COSMETICS.map((c, i) => ({ kind: 'k', i, id: c[0], name: c[1], slot: c[2], price: c[3], owned: profile.owned.k.includes(c[0]), on: profile.eq[c[2]] === c[0], retired: RETIRED_COS.has(c[0]) })).filter(it => !it.retired || it.on); // retired: only its wearer still sees it
   return SIZES.map((s, i) => ({ kind: 's', i, name: s[0], scale: s[1], price: s[2], owned: profile.owned.s.includes(i), on: profile.size === i }));
 }
 function drawCosIcon(ctx, id, x, y, s) {
@@ -3904,8 +3907,16 @@ function drawCosIcon(ctx, id, x, y, s) {
   }
   ctx.restore();
 }
+function retiredLoss(slot, keepId) { // the retired item this change would take off for good, if any
+  const cur = profile.eq[slot];
+  return cur && cur !== keepId && RETIRED_COS.has(cur) ? COS_BY_ID[cur][1] : '';
+}
 function shopAction() {
   const it = shopItems()[shop.sel]; if (!it) return;
+  if (it.retired && !it.owned) return; // never sold again
+  const lose = it.kind === 'k' ? (it.on ? (it.retired ? it.name : '') : retiredLoss(it.slot, it.id)) : '';
+  if (lose && shop.confirm !== it.id) { shop.confirm = it.id; shop.msg = 'Press again: your ' + lose + ' comes off for good'; sfx.deny(); uiDirty(); return; }
+  shop.confirm = '';
   if (!it.owned) {
     if (profile.candy < it.price) { shop.msg = 'Need ' + (it.price - profile.candy) + ' more candy'; sfx.deny(); uiDirty(); return; }
     profile.candy -= it.price;
@@ -3920,13 +3931,14 @@ function shopAction() {
     shop.msg = '';
   }
   profileChanged(); uiDirty();
+  if (it.retired && !profile.eq[it.slot]) shop.sel = Math.min(shop.sel, shopItems().length - 1); // it has left the list
 }
 UI.shop = new Panel(2.0, 1.25, 1024, 640, (ctx, P) => {
   bgPanel(ctx, P);
   ctx.fillStyle = PAL.card; rr(ctx, 24, 26, 300, 66, 18); ctx.fill();
   ctx.fillStyle = PAL.gold; ctx.beginPath(); ctx.arc(62, 59, 17, 0, TAU); ctx.fill(); ctx.fillStyle = PAL.pink; ctx.fillRect(41, 55, 8, 8); ctx.fillRect(75, 55, 8, 8);
   ctx.fillStyle = PAL.ink; fitText(ctx, profile.candy + ' candy', 190, 60, 200, 34, 800, FONT_UI);
-  [['c', 'COLORS', PAL.pink], ['k', 'HATS & MORE', PAL.mint], ['s', 'SIZES', PAL.gold]].forEach(([t, label, col], i) => btn(ctx, P, 'tab' + t, 344 + i * 224, 26, 212, 66, label, col, () => { shop.tab = t; shop.sel = 0; shop.msg = ''; uiDirty(); }, { on: shop.tab === t, dim: shop.tab !== t, size: 28 }));
+  [['c', 'COLORS', PAL.pink], ['k', 'HATS & MORE', PAL.mint], ['s', 'SIZES', PAL.gold]].forEach(([t, label, col], i) => btn(ctx, P, 'tab' + t, 344 + i * 224, 26, 212, 66, label, col, () => { shop.tab = t; shop.sel = 0; shop.msg = ''; shop.confirm = ''; uiDirty(); }, { on: shop.tab === t, dim: shop.tab !== t, size: 28 }));
   const items = shopItems(), cw = 116, ch = 94;
   items.forEach((it, k) => {
     const x = 28 + (k % 5) * (cw + 8), y = 112 + Math.floor(k / 5) * (ch + 8), sel = k === shop.sel, fl = P.isFlash('it' + k);
@@ -3938,7 +3950,7 @@ UI.shop = new Panel(2.0, 1.25, 1024, 640, (ctx, P) => {
     ctx.fillStyle = PAL.ink; fitText(ctx, it.name, x + cw / 2, y + 74, cw - 12, 19, 600);
     ctx.fillStyle = it.on ? PAL.lime : it.owned ? PAL.mute : PAL.gold; ctx.textAlign = 'right'; ctx.font = '800 16px ' + FONT_UI;
     ctx.fillText(it.on ? 'ON' : it.owned ? 'OWNED' : String(it.price), x + cw - 8, y + 14);
-    P.cell('it' + k, x, y, cw, ch, () => { shop.sel = k; shop.msg = ''; uiDirty(); });
+    P.cell('it' + k, x, y, cw, ch, () => { shop.sel = k; shop.msg = ''; shop.confirm = ''; uiDirty(); });
   });
   const it = items[shop.sel];
   ctx.fillStyle = PAL.card; rr(ctx, 660, 112, 340, 504, 20); ctx.fill();
@@ -3946,7 +3958,8 @@ UI.shop = new Panel(2.0, 1.25, 1024, 640, (ctx, P) => {
     ctx.fillStyle = PAL.ink; fitText(ctx, it.name, 830, 160, 300, 40);
     ctx.fillStyle = PAL.mute; fitText(ctx, it.kind === 'c' ? (COLORS[it.i][3] ? 'Glowing color' : 'Body color') : it.kind === 'k' ? { hat: 'Head', face: 'Face', back: 'Back', badge: 'Chest' }[it.slot] + ' item' : 'Player size ' + it.scale + 'x', 830, 205, 300, 24, 600);
     ctx.fillStyle = it.owned ? PAL.lime : PAL.gold; fitText(ctx, it.on ? 'Wearing it' : it.owned ? 'You own this' : it.price + ' candy', 830, 255, 300, 30);
-    if (shop.msg) { ctx.fillStyle = shop.msg.startsWith('Need') ? PAL.acc : PAL.lime; fitText(ctx, shop.msg, 830, 305, 310, 24, 600); }
+    if (shop.msg) { ctx.fillStyle = /^(Need|Press again)/.test(shop.msg) ? PAL.acc : PAL.lime; fitText(ctx, shop.msg, 830, 305, 310, 24, 600); }
+    else if (it.retired) { ctx.fillStyle = PAL.mute; fitText(ctx, 'Retired: no longer sold', 830, 305, 310, 24, 700); }
     const label = !it.owned ? 'BUY' : it.kind === 'k' ? (it.on ? 'TAKE OFF' : 'WEAR') : it.on ? 'WEARING' : 'USE';
     btn(ctx, P, 'buy', 690, 420, 280, 96, label, !it.owned ? PAL.pink : PAL.mint, shopAction, { size: 40 });
     ctx.fillStyle = PAL.mute; fitText(ctx, 'Preview on the mannequin', 830, 570, 300, 21, 600);
@@ -4279,7 +4292,9 @@ const bundleName = ([k, v]) => k === 'c' ? COLORS[v][0] + ' colour' : COS_BY_ID[
 const bundlePrice = ([k, v]) => k === 'c' ? COLORS[v][2] : COS_BY_ID[v][3];
 const bundleCost = S => S.items.reduce((a, it) => a + (bundleOwned(it) ? 0 : bundlePrice(it)), 0);
 function bundleBuy(S) { // buys whatever part of the set you don't own yet, then puts the whole set on
-  const cost = bundleCost(S);
+  const cost = bundleCost(S), lose = S.items.map(([k, v]) => k === 'k' ? retiredLoss(COS_BY_ID[v][2], v) : '').find(Boolean);
+  if (lose && cost <= profile.candy && !S.confirm) { S.confirm = true; S.msg = 'Press again: your ' + lose + ' comes off for good'; sfx.deny(); clearTimeout(S.tm); S.tm = setTimeout(() => { S.msg = ''; S.confirm = false; uiDirty(); }, 4000); uiDirty(); return; }
+  S.confirm = false;
   if (cost > profile.candy) { S.msg = 'Need ' + (cost - profile.candy) + ' more candy'; sfx.deny(); }
   else {
     if (cost) { profile.candy -= cost; for (const it of S.items) if (!bundleOwned(it)) profile.owned[it[0]].push(it[1]); S.msg = 'Bought! You are wearing it now'; sfx.buy(); }
@@ -4301,7 +4316,7 @@ function bundleSign(S) {
       ctx.fillStyle = own ? PAL.lime : PAL.gold; fitText(ctx, own ? 'OWNED' : String(bundlePrice(it)), P.cw - 42, y, 130, 23, 800, FONT_UI, 'right');
     });
     const cost = bundleCost(S), wearing = S.items.every(bundleOn);
-    if (S.msg) { ctx.fillStyle = S.msg.startsWith('Need') ? PAL.acc : PAL.lime; fitText(ctx, S.msg, P.cw / 2, 238, P.cw - 60, 22, 700); }
+    if (S.msg) { ctx.fillStyle = /^(Need|Press again)/.test(S.msg) ? PAL.acc : PAL.lime; fitText(ctx, S.msg, P.cw / 2, 238, P.cw - 60, 22, 700); }
     btn(ctx, P, 'go', 46, 262, P.cw - 92, 72, cost ? 'BUY ALL · ' + cost + ' CANDY' : wearing ? 'WEARING IT' : 'WEAR THE SET', cost ? PAL.pink : PAL.mint, () => bundleBuy(S), { size: 32 });
   }, { zone: 'hub' });
   SHOP_PANELS.push(P);
@@ -4759,7 +4774,7 @@ renderer.setAnimationLoop(() => {
 });
 initNet(); initCloud();
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { for (const p of ALL_PANELS) p.dirty = true; for (const R of remotes.values()) R.av.tagText = '\u0000'; });
-window.__dh = { me, G, net, remotes, get profile() { return profile; }, set profile(p) { profile = sanitizeProfile(p); profileChanged(); }, request, teleportTo, beginPlay, SPAWN, ORIGIN, HALL, shop, comp, UI, PANELS, ALL_PANELS, compType, compEnter, compOpt, shopAction, SHOP, SHOP_SETS, SHOP_PANELS, SHOP_AV, bundleBuy, bundleCost, inShopInside, get shopIn() { return SHOP_IN; }, joinCode, joinPublic, goSolo, music, TRACKS, rig, camera, renderer, scene, inp, hostNow, netPeers, roleOf, GU, voice, voiceEnable, voiceDisable, voiceAskSoon, voiceCanAsk, toggleMute, quickChat, PN, navDir, collideXZ, BOTS, botsTick, navGrid, hubSpots, clearAt, LIFTS, LAB, LAB_CANDY, CANDY_SETS, liftPhase, zoneAt, queryColl, COLL, LIGHT_SPOTS, CANDY_SPOTS, THREE, SBX, sbxSpawn, sbxClear, NPC, NPC_JOINTS, updateSandbox, npcSim, npcContacts, npcDraw, fxUpdate, npcSeams, npcSleep, get myRide() { return myRide; }, setPaused: v => { paused = v; } };
+window.__dh = { me, G, net, remotes, get profile() { return profile; }, set profile(p) { profile = sanitizeProfile(p); profileChanged(); }, request, teleportTo, beginPlay, SPAWN, ORIGIN, HALL, shop, comp, UI, PANELS, ALL_PANELS, compType, compEnter, compOpt, shopAction, shopItems, RETIRED_COS, SHOP, SHOP_SETS, SHOP_PANELS, SHOP_AV, bundleBuy, bundleCost, inShopInside, get shopIn() { return SHOP_IN; }, joinCode, joinPublic, goSolo, music, TRACKS, rig, camera, renderer, scene, inp, hostNow, netPeers, roleOf, GU, voice, voiceEnable, voiceDisable, voiceAskSoon, voiceCanAsk, toggleMute, quickChat, PN, navDir, collideXZ, BOTS, botsTick, navGrid, hubSpots, clearAt, LIFTS, LAB, LAB_CANDY, CANDY_SETS, liftPhase, zoneAt, queryColl, COLL, LIGHT_SPOTS, CANDY_SPOTS, THREE, SBX, sbxSpawn, sbxClear, NPC, NPC_JOINTS, updateSandbox, npcSim, npcContacts, npcDraw, fxUpdate, npcSeams, npcSleep, get myRide() { return myRide; }, setPaused: v => { paused = v; } };
 setTimeout(() => beginPlay(), 300); // no title menu: the game starts straight away (and goes into VR on a headset)
 
 </script>
